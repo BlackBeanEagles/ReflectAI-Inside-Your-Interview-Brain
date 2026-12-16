@@ -7,7 +7,7 @@
 // with no drag-and-drop, no selected-file confirmation, and no way to
 // swap files without reopening the OS file picker.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Paperclip, Upload, X } from "lucide-react";
 import { TextArea } from "./ui";
 import { useSharedResume, type SharedResume } from "@/lib/resume-context";
@@ -43,12 +43,19 @@ export function ResumePicker({
    *  "None" while the resume says otherwise. */
   onSample?: (role: string) => void;
 }) {
+  const [fileError, setFileError] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const { lastResume, saveResume } = useSharedResume();
 
   function acceptFile(files: FileList | null) {
     const f = files?.[0];
-    if (f && f.type === "application/pdf") handleFileChange(f);
+    if (!f) return;
+    if (f.type !== "application/pdf") {
+      setFileError("Choose a PDF or paste the text of your résumé.");
+      return;
+    }
+    setFileError("");
+    handleFileChange(f);
   }
 
   // Every edit here is also remembered app-wide (see resume-context.tsx) so
@@ -144,7 +151,9 @@ export function ResumePicker({
           label={`${label}${optional ? " (optional)" : ""}`}
           value={text}
           onChange={handleTextChange}
-          placeholder={"Skills:\nPython, Django, React\n\nProjects:\nChatbot using NLP\n\nExperience:\nInternship"}
+          placeholder={
+            "Skills:\nPython, Django, React\n\nProjects:\nChatbot using NLP\n\nExperience:\nInternship"
+          }
           // The placeholder is 8 lines; at 7 rows its last line is clipped,
           // which reads as a broken field rather than an example.
           rows={8}
@@ -152,14 +161,20 @@ export function ResumePicker({
       ) : (
         <div>
           <span className="block text-sm font-medium mb-1.5">
-            {label}{optional ? " (optional)" : ""}
+            {label}
+            {optional ? " (optional)" : ""}
           </span>
+          {fileError && (
+            <p role="alert" className="text-ri-warn-fg text-sm">
+              {fileError}
+            </p>
+          )}
+          {file && <FilePreview file={file} />}
           {file ? (
             <div className="flex items-center gap-2.5 rounded-lg border border-ri-border bg-ri-surface px-3 py-2.5 text-sm">
               <FileText size={15} strokeWidth={1.75} className="shrink-0 text-ri-text-mute" aria-hidden />
               <span className="min-w-0 flex-1 truncate">
-                {file.name}{" "}
-                <span className="text-ri-text-mute">({(file.size / 1024).toFixed(0)} KB)</span>
+                {file.name} <span className="text-ri-text-mute">({(file.size / 1024).toFixed(0)} KB)</span>
               </span>
               <button
                 type="button"
@@ -183,7 +198,7 @@ export function ResumePicker({
                 setDragOver(false);
                 acceptFile(e.dataTransfer.files);
               }}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-9 text-center text-sm transition-colors ${
+              className={`flex focus-within:ring-2 focus-within:ring-ri-accent cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-9 text-center text-sm transition-colors ${
                 dragOver
                   ? "border-ri-accent bg-ri-accent-soft"
                   : "border-ri-border-strong hover:border-ri-accent hover:bg-ri-surface-alt"
@@ -195,13 +210,46 @@ export function ResumePicker({
               <input
                 type="file"
                 accept="application/pdf"
-                onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                className="hidden"
+                onChange={(e) => acceptFile(e.target.files)}
+                className="sr-only"
               />
             </label>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+function FilePreview({ file }: { file: File }) {
+  const [url, setUrl] = useState("");
+  function show() {
+    if (!url) setUrl(URL.createObjectURL(file));
+  }
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  return (
+    <details
+      className="mb-3"
+      onToggle={(e) => {
+        if (e.currentTarget.open) show();
+      }}
+    >
+      <summary className="text-ri-accent text-sm">Preview PDF</summary>
+      {url && (
+        <object
+          type="application/pdf"
+          aria-label="Résumé PDF preview"
+          className="mt-3 w-full h-96"
+          data={url}
+        >
+          Preview unavailable. Check the extracted sections after uploading.
+        </object>
+      )}
+    </details>
   );
 }

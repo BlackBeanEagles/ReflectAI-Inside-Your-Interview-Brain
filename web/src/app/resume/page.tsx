@@ -1,5 +1,8 @@
 "use client";
 
+import Retry from "@/components/Retry";
+import { useLearning } from "@/lib/learning";
+import Link from "next/link";
 import { useState } from "react";
 import * as api from "@/lib/api";
 import { friendlyError, isAbortError, useAbortSignal, usePageTitle, useResultFocus } from "@/lib/hooks";
@@ -9,7 +12,8 @@ import { ResumePicker } from "@/components/ResumePicker";
 import type { CleanedResume, EvaluateResponse } from "@/lib/types";
 
 export default function ResumeAnalysisPage() {
-  usePageTitle("Resume Analysis — ReflectInterview");
+  const workspace = useLearning()!;
+  usePageTitle("Resume Analysis — ReflectAI");
   const [method, setMethod] = useState<"paste" | "upload">("paste");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -47,6 +51,7 @@ export default function ResumeAnalysisPage() {
         signal,
       );
       setCleaned(result.cleaned);
+      workspace.setProfile(result.cleaned);
       // The counts are the useful part: they are how someone notices the
       // parser missed half their resume.
       const c = result.cleaned;
@@ -65,6 +70,7 @@ export default function ResumeAnalysisPage() {
   function handleClear() {
     setText("");
     setFile(null);
+    workspace.setProfile(null);
     setCleaned(null);
     setQuestion(null);
     setError(null);
@@ -78,6 +84,8 @@ export default function ResumeAnalysisPage() {
     try {
       const result = await api.nextQuestion(
         {
+          role: workspace.role,
+          job_description: workspace.jobDescription,
           count: 2,
           skills: cleaned.skills,
           projects: cleaned.projects,
@@ -91,6 +99,7 @@ export default function ResumeAnalysisPage() {
         },
         signal,
       );
+      if (result.is_error) throw new Error(result.question);
       setQuestion(result.question);
       setAnswer("");
       setEvalResult(null);
@@ -112,6 +121,7 @@ export default function ResumeAnalysisPage() {
         { question, answer: answer.trim(), answer_type: "technical" },
         signal,
       );
+      if (result.error) throw new Error(result.feedback.weakness);
       setEvalResult(result);
     } catch (err) {
       if (isAbortError(err)) return;
@@ -124,11 +134,11 @@ export default function ResumeAnalysisPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="ri-display text-3xl">Resume Analysis</h1>
-        <p className="ri-prose mt-2 text-ri-text-mute text-sm">
-          See exactly what the interviewer will read from your résumé before you start. The
-          questions are built from what appears here, so if a project is missing or a line has
-          been split into two, fix the résumé first.
+        <p className="ri-eyebrow mb-2">Preparation</p>
+        <h1 className="ri-display">Résumé profile</h1>
+        <p className="ri-prose mt-3 text-ri-text-mute text-sm">
+          Review what the interviewer can extract. If anything is missing, add headings for skills, projects
+          and experience.
         </p>
       </div>
 
@@ -149,7 +159,7 @@ export default function ResumeAnalysisPage() {
         />
         <div className="flex gap-3 mt-4">
           <PrimaryButton onClick={handleParse} disabled={loading}>
-            {loading ? "Parsing…" : "Parse Resume"}
+            {loading ? "Parsing…" : "Review résumé"}
           </PrimaryButton>
           <SecondaryButton onClick={handleClear}>Clear</SecondaryButton>
         </div>
@@ -160,26 +170,48 @@ export default function ResumeAnalysisPage() {
       {cleaned && (
         <Card className="ri-enter" ref={cleanedRef} tabIndex={-1} aria-label="Extracted resume data">
           <h2 className="ri-eyebrow mb-3">What the interviewer will read</h2>
+          {!cleaned.skills.length && !cleaned.projects.length && !cleaned.experience.length && (
+            <Alert kind="info">
+              No sections recognised. Paste selectable text with section headings, especially for scanned
+              PDFs.
+            </Alert>
+          )}
           <div className="grid sm:grid-cols-3 gap-4 text-sm">
             <div>
               <p className="font-semibold text-ri-text-mute mb-1">Skills ({cleaned.skills.length})</p>
               <div className="flex flex-wrap gap-1.5">
                 {cleaned.skills.map((s, i) => (
-                  <span key={i} className="px-2 py-0.5 rounded-full bg-ri-chip-bg text-ri-chip-fg text-xs font-medium">{s}</span>
+                  <span
+                    key={i}
+                    className="px-2 py-0.5 rounded-full bg-ri-chip-bg text-ri-chip-fg text-xs font-medium"
+                  >
+                    {s}
+                  </span>
                 ))}
               </div>
             </div>
             <div>
               <p className="font-semibold text-ri-text-mute mb-1">Projects ({cleaned.projects.length})</p>
-              <ul className="space-y-1">{cleaned.projects.map((p, i) => <li key={i}>{p}</li>)}</ul>
+              <ul className="space-y-1">
+                {cleaned.projects.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
             </div>
             <div>
               <p className="font-semibold text-ri-text-mute mb-1">Experience ({cleaned.experience.length})</p>
-              <ul className="space-y-1">{cleaned.experience.map((e, i) => <li key={i}>{e}</li>)}</ul>
+              <ul className="space-y-1">
+                {cleaned.experience.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
             </div>
           </div>
 
-          <div className="mt-5 pt-4 border-t border-ri-border">
+          <div className="mt-5 pt-4 border-t border-ri-border flex flex-wrap gap-4">
+            <Link className="quiet-action" href="/ats">
+              Match a job posting
+            </Link>
             <PrimaryButton onClick={handleGenerateQuestion} disabled={questionLoading}>
               {questionLoading ? "Writing a question…" : "Try a question from this"}
             </PrimaryButton>
@@ -193,7 +225,18 @@ export default function ResumeAnalysisPage() {
             {question}
           </div>
           <div className="mt-4">
-            <TextArea label="Your Answer" value={answer} onChange={setAnswer} rows={5} placeholder="Type your answer here…" />
+            <TextArea
+              label="Your Answer"
+              value={answer}
+              onChange={(v) => {
+                if (!evalLoading) {
+                  setAnswer(v);
+                  setEvalResult(null);
+                }
+              }}
+              rows={5}
+              placeholder="Type your answer here…"
+            />
           </div>
           <div className="mt-4">
             <PrimaryButton onClick={handleEvaluate} disabled={evalLoading || !answer.trim()}>
@@ -205,9 +248,19 @@ export default function ResumeAnalysisPage() {
               <div className="flex gap-3 flex-wrap">
                 <ScorePanel label="Score" score={evalResult.final_score} />
               </div>
-              <p className="text-sm"><b>Strength:</b> {evalResult.feedback.strength}</p>
-              <p className="text-sm"><b>Weakness:</b> {evalResult.feedback.weakness}</p>
-              <p className="text-sm"><b>Improvement:</b> {evalResult.feedback.improvement}</p>
+              <p className="text-sm">
+                <b>Strength:</b> {evalResult.feedback.strength}
+              </p>
+              <p className="text-sm">
+                <b>Weakness:</b> {evalResult.feedback.weakness}
+              </p>
+              <p className="text-sm">
+                <b>Improvement:</b> {evalResult.feedback.improvement}
+              </p>
+              <Retry
+                id={"drill-" + question + answer}
+                item={{ ...evalResult, question, answer, round: "technical" }}
+              />
             </div>
           )}
         </Card>

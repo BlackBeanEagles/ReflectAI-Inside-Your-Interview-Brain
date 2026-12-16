@@ -1,22 +1,28 @@
-# Data handling — ReflectInterview
+# Data handling — ReflectAI
 
 This app can run in two modes, controlled by the `DATABASE_URL` environment
 variable on the backend.
 
 ## Without `DATABASE_URL` set (default)
 
-Nothing is stored permanently. Resumes, answers, and scores live only in the
-backend's memory for the duration of a session (auto-expired after
+The API does not write interviews to a database in this mode. Active sessions live in memory (auto-expired after
 `SESSION_TTL_MINUTES`, default 3 hours) and are wiped entirely on every
 backend restart. User accounts don't exist at all in this mode — `/auth/*`
 endpoints return a clear 503 rather than pretending to work.
 
 Resume/answer content is sent to the configured LLM provider (Ollama
 locally, or Groq's API in production) to generate questions and evaluations.
-Voice answers, if recorded, are sent to Groq's Whisper API for transcription
-and are never written to disk — the audio bytes are forwarded in-memory and
-discarded after the transcript comes back. See your provider's own data
-policy for how they handle that.
+If you request transcription, your recording is sent to Groq's Whisper API
+and forwarded in memory. The API discards the audio bytes once the transcript returns.
+The recording can be replayed in the current question before advancing. See your provider’s
+own data policy for provider handling.
+
+## Browser and model context
+
+- The browser keeps the login token, theme and an active interview recovery snapshot in local storage. The snapshot contains parsed résumé sections, questions and scoring state. Resetting the interview or generating a report clears the recovery snapshot. Clearing site data also removes it.
+- The web app shares a selected résumé, role, job posting, guest reports and revised answers across pages in memory. Reloading or changing accounts clears these. The server processes revised answers and can temporarily cache identical model requests. No audio is kept with a saved report.
+- Selecting “Remember this goal on this device” writes rubric names and numeric progress to local storage. Use “Forget goal” in Overview to remove this. Browser profiles can be shared.
+- Relevant career details, a job posting excerpt and the practice focus can enter generation prompts. Do not include confidential material. Review server and provider logs and retention settings before deployment.
 
 ## With `DATABASE_URL` set
 
@@ -40,15 +46,8 @@ separate, independent action from that consent checkbox; an account by
 itself doesn't cause anything to persist unless consent is also given during
 a session.
 
-None of this is currently deleted automatically, anonymized, or exposed to
-the person it belongs to for self-service review/export. Before pointing
-real users at a deployment with persistence and/or accounts enabled, you are
-responsible for:
+Signed-in users can read saved reports in History, download a current session PDF and delete an account through the account page after password verification. Deployment owners remain responsible for the following.
 
-- Telling users clearly, before they submit anything, that their resume and
-  answers will be stored.
-- Providing a way for someone to request their data (including their
-  account) be deleted, if you're subject to GDPR/CCPA or similar.
 - Deciding a retention policy (this app does not currently delete old rows).
 - Setting `JWT_SECRET_KEY` explicitly (see `.env.example`) — without it, a
   random secret is generated per process start, which silently logs out

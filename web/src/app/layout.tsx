@@ -1,24 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
+import { LearningProvider } from "@/lib/learning";
 import "./globals.css";
+import "./studio.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ResumeProvider } from "@/lib/resume-context";
 import CommandPalette from "@/components/CommandPalette";
 import LiveRegion from "@/components/LiveRegion";
 import Nav from "@/components/Nav";
 import ServiceWorker from "@/components/ServiceWorker";
-import { Grain } from "@/components/Ambience";
 
-// No `weight` array on purpose: that loads static instances, and the type
-// scale here uses intermediate weights (640, 680) that would otherwise snap
-// to 700. Omitting it gives the variable font, where those render exactly.
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
+  weight: "100 900",
   variable: "--font-inter",
-  subsets: ["latin"],
+});
+const serif = localFont({
+  src: [
+    { path: "./fonts/source-serif-4-latin-wght-normal.woff2", style: "normal", weight: "200 900" },
+    { path: "./fonts/source-serif-4-latin-wght-italic.woff2", style: "italic", weight: "200 900" },
+  ],
+  variable: "--font-editorial",
 });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://reflect-ai-inside-your-interview-br.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://reflect-ai-inside-your-interview-br.vercel.app";
 
 const DESCRIPTION =
   "An adaptive AI mock interview built from your own resume: HR warm-up, technical questions drawn from your projects, and a stress round if your scores dip. Every answer scored, with specific feedback.";
@@ -28,13 +33,13 @@ export const metadata: Metadata = {
   // absolute URL. Without it the card silently ships a relative path, which
   // every scraper ignores -- so the link previews as a bare URL.
   metadataBase: new URL(SITE_URL),
-  title: "ReflectInterview — Practice the interview before it counts",
+  title: "ReflectAI — Inside Your Interview Brain",
   description: DESCRIPTION,
   openGraph: {
     type: "website",
-    siteName: "ReflectInterview",
+    siteName: "ReflectAI",
     url: SITE_URL,
-    title: "ReflectInterview — Practice the interview before it counts",
+    title: "ReflectAI — Inside Your Interview Brain",
     description: DESCRIPTION,
   },
   icons: {
@@ -46,14 +51,14 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "ReflectInterview",
+    title: "ReflectAI",
     // "default" keeps the iOS status bar legible against the light ground;
     // "black-translucent" would put dark text on the paper background.
     statusBarStyle: "default",
   },
   twitter: {
     card: "summary_large_image",
-    title: "ReflectInterview — Practice the interview before it counts",
+    title: "ReflectAI — Inside Your Interview Brain",
     description: DESCRIPTION,
   },
 };
@@ -68,7 +73,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} ${serif.variable} h-full antialiased`}>
       <head>
         {/* Applies a saved dark theme before first paint. The palette's own
             restore runs after hydration, which is one full render too late:
@@ -86,27 +91,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="flex min-h-full flex-col">
-        <Grain />
         <ServiceWorker />
         <AuthProvider>
-          <ResumeProvider>
-            {/* Nine tab stops -- logo, five nav links, search, theme,
-                and the auth links -- sat between the top of every page and
-                its content. The link is off-screen until focused, which is
-                the first thing a keyboard user reaches. */}
-            <a href="#main" className="ri-skip-link">
-              Skip to content
-            </a>
-            <Nav />
-            <CommandPalette />
-            <LiveRegion />
-            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
-              {children}
-            </main>
-            <footer className="mt-8 border-t border-ri-border py-6 text-center text-xs text-ri-text-mute">
-              Adaptive multi-round interview and session report
-            </footer>
-          </ResumeProvider>
+          <LearningProvider>
+            <ResumeProvider>
+              <a href="#main" className="ri-skip-link">
+                Skip to content
+              </a>
+              <Nav />
+              <CommandPalette />
+              <LiveRegion />
+              <main id="main" tabIndex={-1}>
+                {children}
+              </main>
+            </ResumeProvider>
+          </LearningProvider>
         </AuthProvider>
       </body>
     </html>

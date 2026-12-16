@@ -192,6 +192,7 @@ def add_interaction(
     feedback: Dict[str, str],
     response_time_seconds: Optional[float] = None,
     voice_analysis: Optional[Dict] = None,
+    evidence: Optional[Dict] = None,
 ) -> Dict:
     """
     Store one evaluated interaction into the session.
@@ -224,6 +225,11 @@ def add_interaction(
     }
     if response_time_seconds is not None:
         interaction["response_time_seconds"] = float(response_time_seconds)
+    if evidence:
+        interaction["evidence"] = {
+            key: detail for key, detail in evidence.items()
+            if key in scores and detail.get("quote") and detail["quote"] in answer
+        }
     if voice_analysis is not None:
         interaction["voice_analysis"] = voice_analysis
 

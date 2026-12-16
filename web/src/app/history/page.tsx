@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import * as api from "@/lib/api";
+import { useLearning } from "@/lib/learning";
 import { useAuth } from "@/lib/auth-context";
 import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, SecondaryButton, Spinner, scoreColor } from "@/components/ui";
@@ -13,7 +14,7 @@ import RoundPath from "@/components/RoundPath";
 import ScoreTrendChart from "@/components/ScoreTrendChart";
 
 export default function HistoryPage() {
-  usePageTitle("History — ReflectInterview");
+  usePageTitle("History — ReflectAI");
   const { user, token } = useAuth();
   const [history, setHistory] = useState<UserReportItem[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,35 @@ export default function HistoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  const { recent } = useLearning()!;
+  const local = recent.filter((r) => !history?.some((h) => h.session_id === r.session_id));
+  const thisVisit = local.length > 0 && (
+    <section className="space-y-3">
+      <h2 className="ri-title">This visit</h2>
+      <p className="hint">These reports are available in this workspace until refresh or sign-out.</p>
+      {local.map((item, i) => (
+        <Card key={item.session_id}>
+          <details open={i === 0}>
+            <summary className="text-sm font-semibold mb-4">
+              Interview {local.length - i} · {item.report.total_questions} answers ·{" "}
+              {item.report.overall_score.toFixed(1)}/10
+            </summary>
+            <ReportView report={item.report} sessionId={item.session_id} />
+          </details>
+        </Card>
+      ))}
+    </section>
+  );
+  if (!user && local.length)
+    return (
+      <div className="space-y-6">
+        <h1 className="ri-display">History &amp; reports</h1>
+        {thisVisit}
+        <Link href="/practice" className="action">
+          New interview
+        </Link>
+      </div>
+    );
   if (!user) {
     // An empty state should say why it is empty and offer one action. This
     // was a single notice floating over several hundred pixels of nothing,
@@ -53,8 +83,8 @@ export default function HistoryPage() {
         <div>
           <h1 className="ri-display text-3xl">History</h1>
           <p className="ri-prose mt-2 text-ri-text-mute">
-            Every saved session in one place: score trends across rounds, the questions you were
-            asked, and how each answer was judged.
+            Every saved session in one place: score trends across rounds, the questions you were asked, and
+            how each answer was judged.
           </p>
         </div>
 
@@ -62,12 +92,15 @@ export default function HistoryPage() {
           <p className="ri-eyebrow">What appears here</p>
           <ul className="mt-3 space-y-2 text-sm text-ri-text-mute">
             <li>A trend line of overall, HR, technical and stress scores, session by session.</li>
-            <li>Per-session reports you can reopen, including every question, your answer, and how it was judged.</li>
+            <li>
+              Per-session reports you can reopen, including every question, your answer, and how it was
+              judged.
+            </li>
             <li>Each new report compared against your own earlier ones — never against other people.</li>
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
             <Link
-              href="/"
+              href="/practice"
               className="ri-focus inline-flex min-h-10 items-center justify-center rounded-ri-control bg-ri-accent px-4 text-sm font-medium text-white transition-colors hover:bg-[var(--ri-accent-hover)]"
             >
               Start your first interview
@@ -80,8 +113,8 @@ export default function HistoryPage() {
             </Link>
           </div>
           <p className="mt-4 text-xs text-ri-text-mute">
-            History needs an account, and a session only appears if you ticked the save option when
-            starting it. Everything else in the app works without logging in.
+            History needs an account, and a session only appears if you ticked the save option when starting
+            it. Everything else in the app works without logging in.
           </p>
         </Card>
       </div>
@@ -107,13 +140,14 @@ export default function HistoryPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="ri-display text-3xl">Your interview history</h1>
+        <h1 className="ri-display text-3xl">History & reports</h1>
         <p className="ri-prose mt-2 text-sm text-ri-text-mute">
-          Showing saved sessions for <b>{user.name || user.email}</b> — only sessions you opted in
-          to saving during setup appear here.
+          Showing saved sessions for <b>{user.name || user.email}</b> — only sessions you opted in to saving
+          during setup appear here.
         </p>
       </div>
 
+      {thisVisit}
       <SecondaryButton onClick={loadHistory} disabled={loading}>
         {loading ? "Refreshing…" : "Refresh history"}
       </SecondaryButton>
@@ -124,8 +158,8 @@ export default function HistoryPage() {
 
       {history && history.length === 0 && (
         <Alert kind="info">
-          No saved interviews yet. Tick &quot;Save this session to my account&quot; when starting an
-          interview to build history here.
+          No saved interviews yet. Tick &quot;Save this session to my account&quot; when starting an interview
+          to build history here.
         </Alert>
       )}
 
@@ -150,8 +184,8 @@ export default function HistoryPage() {
               <p className="text-sm text-ri-text-mute">Not enough scored sessions yet to plot a trend.</p>
             )}
             <p className="text-xs text-ri-text-mute mt-2">
-              X-axis is session order (oldest → newest), not calendar time — sessions can be days or
-              minutes apart.
+              X-axis is session order (oldest → newest), not calendar time — sessions can be days or minutes
+              apart.
             </p>
           </Card>
 
@@ -184,9 +218,7 @@ export default function HistoryPage() {
                         className="ri-focus grid w-full grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-ri-surface-alt sm:grid-cols-[2.5rem_9rem_4.5rem_1fr_auto]"
                       >
                         <span className="text-xs tabular-nums text-ri-text-mute">#{n}</span>
-                        <span className="text-sm">
-                          {item.created_at.slice(0, 16).replace("T", " ")}
-                        </span>
+                        <span className="text-sm">{item.created_at.slice(0, 16).replace("T", " ")}</span>
                         <span
                           className="text-sm font-semibold tabular-nums"
                           style={{ color: scoreColor(overall) }}
@@ -213,7 +245,7 @@ export default function HistoryPage() {
                       </button>
                       {isOpen && (
                         <div id={panelId} className="border-t border-ri-border px-4 pb-4 pt-4">
-                          <ReportView report={item.report} />
+                          <ReportView sessionId={item.session_id} report={item.report} />
                         </div>
                       )}
                     </Card>

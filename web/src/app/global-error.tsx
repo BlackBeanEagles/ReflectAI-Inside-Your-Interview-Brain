@@ -38,7 +38,7 @@ export default function GlobalError({
       >
         <div style={{ maxWidth: "26rem" }}>
           <h1 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0 }}>
-            ReflectInterview failed to load
+            ReflectAI failed to load
           </h1>
           <p style={{ marginTop: "0.75rem", fontSize: "0.875rem", color: "#6a645a", lineHeight: 1.6 }}>
             Something went wrong before the app could start. Reloading usually fixes it.

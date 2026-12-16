@@ -1,45 +1,36 @@
-# ReflectInterview — Web Frontend
+# ReflectAI web client
 
-A Next.js (App Router, TypeScript, Tailwind CSS) frontend for ReflectInterview,
-built as a full replacement for the Streamlit app in [`../frontend`](../frontend).
-It talks to the exact same FastAPI backend — **no backend changes were needed**
-to build this; every endpoint it calls already existed and is used as-is.
+Next.js 16 App Router, React 19, TypeScript and Tailwind 4. The legacy Streamlit app remains separate. Deploy this web client with the matching FastAPI checkout to enable the full revised rubric, verified excerpts and targeted question generation. An older backend can return just the overall replay result.
 
-The Streamlit app stays live and untouched. This is a parallel frontend, not
-a migration in place — cut over (or keep both) is your call once this has
-had real usage.
+## Routes
 
-## Feature parity
-
-| Streamlit tab | This app |
+| Path | Journey |
 |---|---|
-| 🎯 Interview Session | `/` — resume input, role/language presets, live adaptive Q&A loop, voice recording + transcription, final report + PDF download |
-| 📄 Resume Analysis | `/resume` |
-| ✅ ATS Score | `/ats` |
-| 🔮 Predicted Questions | `/predict` |
-| 📊 History | `/history` |
-| Sidebar login/signup/forgot password | `/login`, `/signup`, `/forgot-password`, `/reset-password` |
-
-One difference worth knowing: auth state is stored in `localStorage` here
-(see `src/lib/auth-context.tsx`), so — unlike Streamlit's `st.session_state`
-— a page refresh does **not** log you out.
+| / | Product introduction, illustrative replays and reset-token forwarding |
+| /overview | Next action, current visit, saved reports, criterion averages and optional device goal |
+| /resume | Résumé preview, parser output and a technical drill |
+| /ats | Deterministic checks, optional recruiter feedback and project evidence |
+| /predict | Suggested practice questions |
+| /practice | Setup, dark interview room, report, PDF export and Replay studio |
+| /history | Guest reports during this visit and signed-in report history |
+| /login, /signup, /forgot-password, /reset-password, /account, /delete-account | Account access and management |
+| /offline | Offline fallback |
 
 ## Local development
 
-```bash
-npm install
-cp .env.example .env.local   # then edit if you're pointing at a non-production backend
+Run the API from the repository root using Python 3.12, requirements-backend.txt and an available Ollama model or configured Groq provider. In a second terminal inside web, set the API base **before** starting Next. The inherited hosted default may run an earlier backend. Do not send private materials there during testing.
+
+```powershell
+$env:NEXT_PUBLIC_API_BASE = "http://127.0.0.1:8000"
+npm ci
 npm run dev
 ```
 
-Requires **`NEXT_PUBLIC_API_BASE`** to be set (see `.env.example`) — it
-defaults to the live production backend, so `npm run dev` works out of the
-box without running the backend locally.
+Allow the exact web origin in ALLOWED_ORIGINS. Set NEXT_PUBLIC_SITE_URL for sharing metadata. The backend needs DATABASE_URL and JWT_SECRET_KEY for persistent accounts and GROQ_API_KEY for voice transcription. Active interviews require one API process. See ../PRIVACY.md.
 
-The backend's CORS allowlist (`ALLOWED_ORIGINS` / `ALLOWED_ORIGIN_REGEX` env
-vars on Render) must include whatever origin you're loading this app from —
-`http://localhost:3000` (or whatever port `next dev` picks) for local dev,
-and the deployed Vercel domain(s) for production. See `../DEPLOY.md`.
+## Checks
+
+Run npm run check:lock, npx next typegen, npx tsc --noEmit, npx eslint src --max-warnings=0, npm test and npm run build. For a manual pass, try a sample résumé, answer once, end early, open the first question and compare a revision. Check the next practice focus in Overview. Report scores should stay unchanged.
 
 ## Deployment (Vercel)
 
@@ -54,33 +45,6 @@ and the deployed Vercel domain(s) for production. See `../DEPLOY.md`.
    regex like `^https://.*\.vercel\.app$`) to `ALLOWED_ORIGINS` /
    `ALLOWED_ORIGIN_REGEX` on the Render backend.
 
-## Structure
+## Design and state
 
-```
-src/
-  app/                  One folder per route (App Router)
-  components/
-    Nav.tsx             Top nav bar (auth state, route links, health dot)
-    ReportView.tsx       Renders a final report -- shared by the interview
-                          flow's report phase AND the history page's
-                          per-session expanders, same as Streamlit's
-                          _render_report() was shared across both.
-    ui.tsx               Small shared presentational primitives (buttons,
-                          cards, form fields, alerts) -- not a component
-                          library, just the handful of things every page uses.
-  lib/
-    api.ts               Typed fetch wrapper, one function per backend
-                          endpoint. No backend logic duplicated here.
-    types.ts              TypeScript types mirroring models/schemas.py
-                          field-for-field.
-    auth-context.tsx      React Context + localStorage-backed JWT session.
-    hooks.ts               friendlyError(), useHealth(), usePageTitle().
-```
-
-## Design system
-
-Colors/spacing intentionally mirror the existing Streamlit app's CSS
-variables (`--ri-accent`, `--ri-tech`, `--ri-stress`, etc. — see
-`src/app/globals.css`) so this reads as the same product, not a different
-one. Both light and dark mode are supported via `prefers-color-scheme`,
-same as the Streamlit app.
+globals.css and studio.css define the shared tokens, navigation, typography, room and comparison components. landing.css scopes the public presentation. Local Inter and Source Serif 4 files include their licences. Screenshots use a sample profile. LearningProvider isolates guest and account state. Retry uses the original round and verified transcript fragments. A missing criterion is never treated as evidence of improvement. No revision changes an original score. Old reports without a transcript retain their summary.

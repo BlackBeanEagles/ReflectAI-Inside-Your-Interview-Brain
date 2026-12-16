@@ -158,6 +158,7 @@ def generate_technical_question(
     role: Optional[str] = None,
     language: Optional[str] = None,
     asked_questions: Optional[List[str]] = None,
+    practice_context: str = "",
 ) -> str:
     """
     Generate a technical interview question.
@@ -212,12 +213,6 @@ def generate_technical_question(
         asked_blob = " ".join(asked_questions).lower()
         unasked = [pr for pr in projects if pr.lower() not in asked_blob]
         project = random.choice(unasked if unasked else projects)
-        logger.info(
-            "Technical Agent (context-aware) — project: '%s', skills: %s, fresh: %s",
-            project,
-            skills,
-            available_skills,
-        )
         prompt = _build_context_prompt(
             available_skills, project, difficulty, role, language, asked_questions
         )
@@ -225,9 +220,10 @@ def generate_technical_question(
     # ── Day 3: Skill-only question ─────────────────────────────────────────
     else:
         skill = random.choice(available_skills)
-        logger.info("Technical Agent (skill-based) — skill: '%s'", skill)
         prompt = _build_skill_prompt(skill, difficulty, role, language, asked_questions)
 
+    if practice_context:
+        prompt = practice_context + "\n\n" + prompt
     raw_response = call_llm(prompt, purpose="question")
 
     # Surface LLM errors without modification
@@ -236,8 +232,4 @@ def generate_technical_question(
         return raw_response
 
     result = _clean_output(raw_response)
-    logger.info(
-        "Technical Agent output: '%s'",
-        result[:100] + "..." if len(result) > 100 else result,
-    )
     return result

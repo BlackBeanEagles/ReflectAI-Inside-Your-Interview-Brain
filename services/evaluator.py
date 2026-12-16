@@ -98,6 +98,10 @@ Session cognitive coaching context (use to shape weakness/improvement tone, not 
     # stay in English regardless of language, or the regex that extracts
     # scores/feedback from the response breaks. Only the sentence CONTENT
     # after each label should be written in the target language.
+    evidence_lines = "\n".join(
+        f"Evidence {c['label']}: [verbatim phrase] | [why this score in at most 12 words]"
+        for c in criteria
+    )
     language_rule = (
         f"- Keep every line label below (the words before each colon) exactly as shown, in English.\n"
         f"- Write the actual sentence content for Strength, Weakness, and Improvement in {language}.\n"
@@ -122,18 +126,19 @@ Instructions:
 - Calculate Final Score as the average (round to 1 decimal)
 - Write one sentence for Strength (what was good)
 - Write one sentence for Weakness (what was missing or wrong)
-- Write one sentence for Improvement (what the candidate should do next)
+- Write one sentence for Improvement that targets the lowest scoring criterion with a concrete action.
 - Be strict, fair, and consistent
-- Do NOT repeat the question or answer
-- Do NOT hallucinate facts
-- Keep all text concise and professional
+- Address the specific words in the answer without inventing facts.
+- For each Evidence line copy a short exact excerpt without quotes, then a pipe and your interpretation. If no excerpt supports a score use NONE.
+- Do NOT invent facts or example numbers, including in improvement suggestions.
+- Keep each feedback line under 28 words. Address the candidate as you.
 {language_rule}
 Output EXACTLY in this format (nothing else before or after):
 {dim_lines}
 Final Score: [average]
 Strength: [one sentence]
 Weakness: [one sentence]
-Improvement: [one sentence]"""
+Improvement: [one sentence]\n{evidence_lines}"""
 
 
 # ─── Response Parser ──────────────────────────────────────────────────────────
@@ -170,20 +175,19 @@ def _parse_llm_response(raw: str, answer_type: str) -> Dict:
     Parse the LLM's structured response into a Python dict.
 
     Returns the full evaluation dict with scores, final_score, and feedback.
-    Falls back to zeros if parsing fails — never raises.
+    An incomplete rubric cannot be compared fairly. Return a retryable error.
     """
     criteria = get_criteria(answer_type)
     dim_scores: Dict[str, float] = {}
 
     for criterion in criteria:
         score = _parse_score_line(raw, criterion["label"])
-        dim_scores[criterion["name"]] = score if score is not None else 0.0
+        if score is None:
+            return _llm_error_result(answer_type, "The model returned an incomplete rubric. Please retry.")
+        dim_scores[criterion["name"]] = score
 
-    # Try to get final score from LLM, fall back to computed average — only
-    # when the "Final Score" line itself is missing, not when the LLM wrote
-    # a genuine 0 (see _parse_score_line's None vs 0.0 distinction above).
-    final_from_llm = _parse_score_line(raw, "Final Score")
-    final_score = final_from_llm if final_from_llm is not None else compute_final_score(dim_scores)
+    # Apply the published averaging rule even when the model miscalculates.
+    final_score = compute_final_score(dim_scores)
 
     strength    = _parse_text_line(raw, "Strength")
     weakness    = _parse_text_line(raw, "Weakness")
@@ -317,12 +321,7 @@ def evaluate_answer(
     if answer_type not in ("technical", "hr", "stress"):
         answer_type = "technical"
 
-    logger.info(
-        "Evaluator: type=%s | question='%s...' | answer='%s...'",
-        answer_type,
-        question[:60],
-        answer[:60] if answer else "(empty)",
-    )
+    logger.info("Evaluator: type=%s | answer length=%d", answer_type, len(answer or ""))
 
     # ── Edge case: empty answer ───────────────────────────────────────────
     if is_empty_answer(answer):
@@ -344,6 +343,22 @@ def evaluate_answer(
 
     # ── Parse response ────────────────────────────────────────────────────
     result = _parse_llm_response(raw_response, answer_type)
+    # Coaching sometimes invents an example percentage. It is easy to
+    # mistake for a suggestion to claim that outcome on a real résumé.
+    metric = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b|ms\b|milliseconds?\b|seconds?\b)"
+    examples = re.findall(metric, result["feedback"]["improvement"], flags=re.I)
+    if any(value.lower() not in answer.lower() for value in examples):
+        result["feedback"]["improvement"] = (
+            "Explain the outcome you actually observed. Use a measurement only if you can verify it."
+        )
+    verified = {}
+    for criterion in get_criteria(answer_type):
+        line = _parse_text_line(raw_response, "Evidence " + criterion["label"])
+        excerpt, _, reason = line.partition("|")
+        excerpt = excerpt.strip().strip('“”"')
+        if excerpt and excerpt != "NONE" and excerpt in answer and reason.strip():
+            verified[criterion["name"]] = {"quote": excerpt, "reason": reason.strip()}
+    result["evidence"] = verified
     logger.info(
         "Evaluator: final_score=%.1f (%s) | dims=%s",
         result["final_score"],

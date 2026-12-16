@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Moon, Search, Sun } from "lucide-react";
+import { useState } from "react";
+import { Brand } from "./Brand";
+import { Menu, X, UserRound, LogOut, Moon, Search, Sun } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme";
 import { useHealth } from "@/lib/hooks";
@@ -12,11 +14,21 @@ function StatusDot() {
   const { health, checked } = useHealth();
 
   if (!checked) {
-    return <span role="status" aria-label="Checking backend status…" className="h-1.5 w-1.5 shrink-0 rounded-full bg-ri-border-strong" />;
+    return (
+      <span
+        role="status"
+        aria-label="Checking backend status…"
+        className="h-1.5 w-1.5 shrink-0 rounded-full bg-ri-border-strong"
+      />
+    );
   }
 
-  const ok = health?.api === "ok";
-  const text = ok ? `${health?.model} ready (${health?.provider})` : "Backend unreachable";
+  const ok = health?.api === "ok" && health.model_loaded;
+  const text = ok
+    ? `${health?.model} ready (${health?.provider})`
+    : health?.api === "ok"
+      ? "API online · model not loaded"
+      : "Backend unreachable";
 
   // `title` alone (a mouse-hover tooltip) isn't reliably exposed to screen
   // readers and doesn't exist on touch devices -- aria-label carries the same
@@ -79,99 +91,67 @@ function Utilities() {
 export default function Nav() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-
-  // Translucent rather than opaque: the page texture and wash stay visible
-  // through the bar, so it reads as part of the same sheet instead of a white
-  // strip laid on top of it.
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const open = expanded === pathname;
+  if (pathname === "/") return null;
   return (
-    <header className="sticky top-0 z-20 border-b border-ri-border bg-[color-mix(in_srgb,var(--ri-surface)_82%,transparent)] backdrop-blur-md">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="flex h-14 items-center justify-between gap-4">
-          <Link href="/" className="ri-focus flex min-w-0 items-center gap-2 md:shrink-0">
-            <span className="ri-title truncate text-[15px]">ReflectInterview</span>
+    <>
+      <div className="mobile-bar">
+        <Brand />
+        <button
+          className="ri-focus p-2"
+          aria-controls="navigation"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          onClick={() => setExpanded(open ? null : pathname)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+      </div>
+      <aside className={"rail " + (open ? "is-open" : "")} id="navigation">
+        <Brand />
+        <nav aria-label="Workspace">
+          <span className="ri-eyebrow">Workspace</span>
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setExpanded(null)}
+              aria-current={pathname === href ? "page" : undefined}
+            >
+              <Icon size={18} strokeWidth={1.75} />
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="rail-bottom">
+          {user ? (
+            <>
+              <Link href="/account">
+                <UserRound size={18} />
+                <span className="truncate">{user.name || user.email}</span>
+              </Link>
+              <button onClick={logout}>
+                <LogOut size={18} />
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login">
+                <UserRound size={18} />
+                Log in
+              </Link>
+              <Link href="/signup">Create account</Link>
+            </>
+          )}
+          <div className="utility">
             <StatusDot />
-          </Link>
-
-          <nav className="hidden items-center gap-1 md:flex">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-              const active = pathname === href;
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={`ri-focus flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                    active
-                      ? "bg-ri-accent-soft font-medium text-ri-accent"
-                      : "text-ri-text-mute hover:bg-ri-surface-alt hover:text-ri-text"
-                  }`}
-                >
-                  <Icon size={15} strokeWidth={1.75} aria-hidden />
-                  {label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-1 text-sm sm:gap-2">
+            <span className="mr-auto ml-1 text-xs text-ri-text-mute">Service</span>
             <Utilities />
-            {user ? (
-              <>
-                {/* The account page is where deletion lives, so it has to be
-                    reachable in a click -- Play requires an in-app path to it,
-                    and burying it would fail that as surely as not having it. */}
-                <Link
-                  href="/account"
-                  className="ri-focus hidden max-w-[150px] truncate rounded-md px-2.5 py-1.5 text-ri-text-mute transition-colors hover:text-ri-text sm:inline-block"
-                >
-                  {user.name || user.email}
-                </Link>
-                <button
-                  onClick={logout}
-                  className="ri-focus rounded-md px-2.5 py-1.5 text-ri-text-mute transition-colors hover:text-ri-text"
-                >
-                  Log out
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="ri-focus rounded-md px-2.5 py-1.5 text-ri-text-mute transition-colors hover:text-ri-text"
-                >
-                  Log in
-                </Link>
-                <Link
-                  href="/signup"
-                  className="ri-focus rounded-md bg-ri-accent px-3 py-1.5 font-medium text-white transition-colors hover:bg-[var(--ri-accent-hover)]"
-                >
-                  Sign up
-                </Link>
-              </>
-            )}
           </div>
         </div>
-
-        {/* Mobile nav -- horizontally scrollable so it never wraps awkwardly */}
-        <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`ri-focus flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
-                  active ? "bg-ri-accent-soft font-medium text-ri-accent" : "text-ri-text-mute"
-                }`}
-              >
-                <Icon size={14} strokeWidth={1.75} aria-hidden />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-    </header>
+      </aside>
+    </>
   );
 }

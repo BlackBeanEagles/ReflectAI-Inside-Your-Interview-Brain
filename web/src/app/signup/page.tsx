@@ -8,7 +8,7 @@ import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, PrimaryButton, TextField } from "@/components/ui";
 
 export default function SignupPage() {
-  usePageTitle("Sign up — ReflectInterview");
+  usePageTitle("Sign up — ReflectAI");
   const { signup } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -36,7 +36,7 @@ export default function SignupPage() {
     setLoading(true);
     try {
       await signup(email.trim(), password, name.trim() || undefined);
-      router.push("/");
+      router.push("/overview");
     } catch (err) {
       setError(friendlyError(err));
     } finally {

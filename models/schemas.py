@@ -106,6 +106,7 @@ class ATSScoreResponse(BaseModel):
     improvement_plan: List[ATSImprovementItem]
     recruiter_take: Optional[str] = None
     methodology: str
+    projects: List[str] = Field(default_factory=list)
 
 
 # ─── Predicted Interview Questions ──────────────────────────────────────────
@@ -243,6 +244,10 @@ class NextQuestionRequest(BaseModel):
     experience: List[str] = []
     used_skills: List[str] = []
     asked_questions: List[str] = []
+    practice_focus: Optional[str] = Field(None, max_length=80)
+    experience_level: Optional[str] = Field(None, max_length=60)
+    job_description: Optional[str] = Field(None, max_length=10000)
+    hr_scores_count: Optional[int] = Field(None, ge=0, le=2)
     current_round: str = "hr"
     score_history: List[float] = []
     difficulty: str = "medium"
@@ -349,6 +354,7 @@ class EvaluateResponse(BaseModel):
     final_score: float
     score_label: str
     feedback:    FeedbackDetail
+    evidence:    Dict[str, Dict[str, str]] = Field(default_factory=dict)
     error:       bool = False
 
 
@@ -486,6 +492,7 @@ class AddInteractionRequest(BaseModel):
     scores:      Dict[str, float]
     final_score: float
     feedback:    FeedbackDetail
+    evidence:    Dict[str, Dict[str, str]] = Field(default_factory=dict)
     response_time_seconds: Optional[float] = None
     # Present only when this answer was recorded by voice — see
     # services/voice_analysis.py. Typed answers simply omit this.
@@ -538,6 +545,7 @@ class TranscriptItem(BaseModel):
     final_score: float
     scores: Dict[str, float] = Field(default_factory=dict)
     feedback: Dict[str, str] = Field(default_factory=dict)
+    evidence: Dict[str, Dict[str, str]] = Field(default_factory=dict)
 
 
 class ReportResponse(BaseModel):
@@ -592,6 +600,7 @@ class ReportResponse(BaseModel):
     # practice tool can show. Saved with the report (under the same storage
     # consent as the answers themselves), so History can show it too.
     # Reports saved before this existed have none, hence the default.
+    language: Optional[str] = None
     transcript: List["TranscriptItem"] = Field(default_factory=list)
 
 
@@ -606,6 +615,7 @@ class ReplayCompareRequest(BaseModel):
     old_scores: Dict[str, float]
     old_final_score: float
     new_answer: str
+    language: Optional[str] = None
     answer_type: str = "technical"
 
     @field_validator("answer_type")
@@ -625,6 +635,9 @@ class ReplayCompareResponse(BaseModel):
     improvement: Optional[str] = None
     changes_detected: List[str] = []
     learning_insight: str = ""
+    new_evidence: Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    new_scores: Optional[Dict[str, float]] = None
+    new_feedback: Optional[FeedbackDetail] = None
     error: bool = False
 
 

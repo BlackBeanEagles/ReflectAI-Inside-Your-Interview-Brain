@@ -221,6 +221,10 @@ def next_question_endpoint(request: NextQuestionRequest):
         cleaned_data=cleaned_data,
         used_skills=request.used_skills,
         asked_questions=request.asked_questions,
+        practice_focus=request.practice_focus,
+        job_description=request.job_description,
+        experience_level=request.experience_level,
+        hr_scores_count=request.hr_scores_count,
         current_round=request.current_round,
         score_history=request.score_history,
         difficulty=request.difficulty,
@@ -309,13 +313,16 @@ def ats_score_endpoint(
     else:
         raise HTTPException(status_code=400, detail="Provide either 'text' or 'file'.")
 
+    if not resume_text.strip():
+        raise HTTPException(status_code=400, detail="No readable text found. Paste the résumé text instead.")
+
     result = score_resume_against_job(
         resume_text=resume_text,
         job_description=job_description or "",
         is_from_pdf=is_from_pdf,
         include_recruiter_take=include_recruiter_take,
     )
-    return ATSScoreResponse(**result)
+    return ATSScoreResponse(**result, projects=process_resume(text=resume_text).get("projects", []))
 
 
 @router.post("/predict-questions", response_model=PredictQuestionsResponse)

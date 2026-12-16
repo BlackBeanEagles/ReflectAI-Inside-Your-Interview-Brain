@@ -39,7 +39,9 @@ export interface TranscribeResponse {
   voice_analysis: VoiceAnalysis | null;
 }
 
+export type Evidence = Record<string,{quote:string;reason:string}>;
 export interface EvaluateResponse {
+  evidence?:Evidence;
   scores: Record<string, number>;
   final_score: number;
   score_label: string;
@@ -108,6 +110,7 @@ export interface CognitiveBlock {
 }
 
 export interface ReportResponse {
+  language?:string|null;
   overall_score: number;
   hr_score: number | null;
   technical_score: number | null;
@@ -133,6 +136,7 @@ export interface ReportResponse {
 }
 
 export interface TranscriptItem {
+  evidence?:Evidence;
   question: string;
   answer: string;
   round: string;
@@ -208,6 +212,7 @@ export interface ATSScoreResponse {
   improvement_plan: ATSImprovementItem[];
   recruiter_take: string | null;
   methodology: string;
+  projects?:string[];
 }
 
 export interface PredictedQuestionItem {
@@ -236,4 +241,14 @@ export interface HealthResponse {
 
 export interface ApiErrorBody {
   detail?: string | { msg: string }[];
+}
+
+export interface ReplayResult {
+  new_evidence?:Evidence;
+  old_score: number;
+  new_score: number | null;
+  new_scores?: Record<string, number> | null;
+  new_feedback?: FeedbackDetail | null;
+  learning_insight: string;
+  error: boolean;
 }

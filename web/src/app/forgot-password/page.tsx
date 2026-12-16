@@ -7,7 +7,7 @@ import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, PrimaryButton, TextField } from "@/components/ui";
 
 export default function ForgotPasswordPage() {
-  usePageTitle("Forgot password — ReflectInterview");
+  usePageTitle("Forgot password — ReflectAI");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

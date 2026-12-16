@@ -119,6 +119,7 @@ def generate_hr_question(
     context: str,
     language: Optional[str] = None,
     asked_questions: Optional[List[str]] = None,
+    practice_context: str = "",
 ) -> str:
     """
     Main HR Agent function.
@@ -138,7 +139,7 @@ def generate_hr_question(
     Returns:
         A single clean behavioral HR interview question.
     """
-    logger.info("HR Agent triggered — context: '%s'", context[:80] + "..." if len(context) > 80 else context)
+    logger.info("HR agent triggered")
 
     # Edge case handled at API layer by validator; this is a safety net
     if not context or not context.strip():
@@ -146,6 +147,8 @@ def generate_hr_question(
         return "Can you tell me about yourself and what motivates you professionally?"
 
     prompt = _build_prompt(context.strip(), language, asked_questions)
+    if practice_context:
+        prompt = practice_context + "\n\n" + prompt
     raw_response = call_llm(prompt, purpose="question")
 
     # If LLM utility returned an error string, pass it through without cleaning
@@ -161,5 +164,4 @@ def generate_hr_question(
         return raw_response
 
     result = _clean_output(raw_response)
-    logger.info("HR Agent output: '%s'", result[:80] + "..." if len(result) > 80 else result)
     return result

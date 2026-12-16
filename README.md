@@ -1,6 +1,6 @@
-# ReflectInterview (ReflectAI — Inside Your Interview Brain)
+# ReflectAI — Inside Your Interview Brain
 
-**Live app:** [reflect-ai-inside-your-interview-br.vercel.app](https://reflect-ai-inside-your-interview-br.vercel.app) · **API:** [reflectinterview-api.onrender.com](https://reflectinterview-api.onrender.com/health)
+**Hosted app (version may differ from this checkout)** [reflect-ai-inside-your-interview-br.vercel.app](https://reflect-ai-inside-your-interview-br.vercel.app) · **API:** [reflectinterview-api.onrender.com](https://reflectinterview-api.onrender.com/health)
 **Older Streamlit build** (still deployed, no longer developed): [reflectinterview.streamlit.app](https://reflectinterview.streamlit.app)
 **Repository:** [github.com/BlackBeanEagles/ReflectAI-Inside-Your-Interview-Brain](https://github.com/BlackBeanEagles/ReflectAI-Inside-Your-Interview-Brain)
 
@@ -10,7 +10,7 @@
 
 ## What this is
 
-An AI-powered mock interview platform that runs full multi-round interviews (HR → Technical → Stress), scores every answer across multiple dimensions, adapts difficulty from real-time performance, and — separately — a **deterministic ATS resume scorer** that mirrors how real applicant-tracking systems actually filter candidates, not an LLM guessing a number.
+Start a mock interview from your résumé, review your own words against the rubric and retry an answer. Compare the targeted skill before taking it into another session. For a review of the maintained client and local API settings, see [web/README.md](web/README.md).
 
 **Core capabilities:**
 
@@ -95,9 +95,11 @@ See `.env.example` for every configurable variable (rate limits, upload caps, se
 
 ### 3. Run the backend and frontend
 
+Set NEXT_PUBLIC_API_BASE to http://127.0.0.1:8000 for the web process. Otherwise the existing browser client defaults to the hosted API. Run the commands in separate terminals.
+
 ```bash
 uvicorn app.main:app --reload      # backend  — http://127.0.0.1:8000
-cd web && npm install && npm run dev   # frontend — http://localhost:3000
+cd web && npm ci && npm run dev   # frontend — http://localhost:3000
 ```
 
 `web/` (Next.js) is the current frontend and the one that is deployed; see
@@ -179,9 +181,7 @@ CORS is configured via `ALLOWED_ORIGINS` / `ALLOWED_ORIGIN_REGEX` in `.env.examp
 - **No LLM provider fallback.** If Groq has an outage, generation-dependent endpoints degrade to a clear error, not a fallback provider.
 - **Grammar & Readability (ATS scorer)** uses heuristic proxies (bullet consistency, verb-tense consistency, repeated-word detection) rather than a real grammar-checking library — which is exactly why it's the lowest-weighted category (3%).
 - **Synonym table (ATS scorer)** is a curated common-alias list, not a licensed skills taxonomy — it won't catch every equivalent term.
-- **No CI pipeline yet** — tests run locally/manually, not automatically on push.
 - **Password reset email only reaches the Resend account owner.** Without a verified sending domain, Resend's sandbox sender (`onboarding@resend.dev`) delivers only to the address that owns the Resend account. `/auth/forgot-password` still returns its generic success message either way — by design, so it can't be used to enumerate registered emails — so a failed send is only visible in the server logs. Verifying a domain in Resend and setting `RESEND_FROM_EMAIL` fixes it.
-- **No account deletion.** There is no endpoint or UI to delete an account and its stored data; removal is a manual database operation. This also blocks a Google Play listing, which requires an in-app deletion path plus a public web URL for it.
 - **Two frontends, one maintained.** `frontend/app.py` (Streamlit) and `web/` (Next.js) both talk to the same API. Only `web/` is being developed. Nothing keeps them in sync, so the Streamlit app will drift further behind.
 
 ---

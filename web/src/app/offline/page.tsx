@@ -9,7 +9,7 @@ import { usePageTitle } from "@/lib/hooks";
 import { Card, PrimaryButton } from "@/components/ui";
 
 export default function OfflinePage() {
-  usePageTitle("Offline — ReflectInterview");
+  usePageTitle("Offline — ReflectAI");
 
   return (
     <div className="ri-enter mx-auto max-w-md pt-10">
@@ -17,7 +17,7 @@ export default function OfflinePage() {
         <WifiOff size={20} strokeWidth={1.75} className="text-ri-text-mute" aria-hidden />
         <h1 className="ri-title mt-3 text-lg">You&apos;re offline</h1>
         <p className="mt-2 text-sm leading-relaxed text-ri-text-mute">
-          ReflectInterview needs a connection: every question, score and report is generated live,
+          ReflectAI needs a connection: every question, score and report is generated live,
           so there is nothing meaningful it can do without one.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-ri-text-mute">

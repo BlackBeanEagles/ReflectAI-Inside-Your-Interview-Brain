@@ -8,7 +8,7 @@ import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, PrimaryButton, TextField } from "@/components/ui";
 
 function ResetPasswordForm() {
-  usePageTitle("Reset password — ReflectInterview");
+  usePageTitle("Reset password — ReflectAI");
   const params = useSearchParams();
   // The backend's email link currently points to /?reset_token=... (a
   // convention from when the Streamlit app -- which has no real routing --

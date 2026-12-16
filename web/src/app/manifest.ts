@@ -6,8 +6,8 @@ import type { MetadataRoute } from "next";
 // project, so the values here become the app's identity on the device.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ReflectInterview — AI mock interviews",
-    short_name: "ReflectInterview",
+    name: "ReflectAI — AI mock interviews",
+    short_name: "ReflectAI",
     description:
       "An adaptive AI mock interview built from your own resume: HR warm-up, technical questions drawn from your projects, and a stress round if your scores dip. Every answer scored, with specific feedback.",
     id: "/",

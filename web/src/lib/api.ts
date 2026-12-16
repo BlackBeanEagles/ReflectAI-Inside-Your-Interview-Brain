@@ -4,8 +4,11 @@
 
 import type {
   ApiErrorBody,
+  ReplayResult,
+  TranscriptItem,
   ATSScoreResponse,
   EvaluateResponse,
+  Evidence,
   HealthResponse,
   NextQuestionResponse,
   PredictQuestionsResponse,
@@ -48,6 +51,7 @@ async function request<T>(
   token?: string | null,
 ): Promise<T> {
   const headers = new Headers(init.headers);
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
@@ -131,6 +135,7 @@ export interface AddInteractionPayload {
   final_score: number;
   feedback: { strength: string; weakness: string; improvement: string };
   response_time_seconds?: number;
+  evidence?:Evidence;
   voice_analysis?: unknown;
 }
 
@@ -192,6 +197,10 @@ export interface NextQuestionPayload {
   experience: string[];
   used_skills: string[];
   asked_questions?: string[];
+  job_description?: string;
+  experience_level?: string;
+  practice_focus?: string;
+  hr_scores_count?: number;
   current_round: string;
   score_history: number[];
   difficulty: string;
@@ -263,4 +272,11 @@ export function predictQuestions(
   if (opts.jobDescription) form.append("job_description", opts.jobDescription);
   form.append("count", String(opts.count ?? 10));
   return request<PredictQuestionsResponse>("/predict-questions", { method: "POST", body: form, signal });
+}
+
+export function compareAnswer(item: TranscriptItem, revision: string, language?: string, signal?: AbortSignal) {
+  return request<ReplayResult>("/session/replay-compare", jsonInit({
+    question: item.question, old_answer: item.answer, old_scores: item.scores,
+    old_final_score: item.final_score, new_answer: revision, answer_type: item.round, language,
+  }, signal));
 }

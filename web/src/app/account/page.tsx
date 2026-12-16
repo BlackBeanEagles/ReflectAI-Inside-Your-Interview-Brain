@@ -10,7 +10,7 @@ import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, PrimaryButton, SecondaryButton, TextField } from "@/components/ui";
 
 export default function AccountPage() {
-  usePageTitle("Account — ReflectInterview");
+  usePageTitle("Account — ReflectAI");
   const { user, token, logout } = useAuth();
   const router = useRouter();
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { focusItem, goal, label } from "@/lib/rubric";
 import type { ReportResponse } from "@/lib/types";
 import RoundPath from "./RoundPath";
 import Transcript from "./Transcript";
@@ -21,7 +22,10 @@ function mergeUnique(...lists: string[][]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const item of lists.flat()) {
-    const key = item.trim().toLowerCase().replace(/[.,;:!?]+$/, "");
+    const key = item
+      .trim()
+      .toLowerCase()
+      .replace(/[.,;:!?]+$/, "");
     if (!key || seen.has(key)) continue;
     seen.add(key);
     out.push(item.trim());
@@ -29,7 +33,18 @@ function mergeUnique(...lists: string[][]): string[] {
   return out;
 }
 
-export default function ReportView({ report }: { report: ReportResponse }) {
+export default function ReportView({
+  report,
+  sessionId,
+  language,
+}: {
+  report: ReportResponse;
+  sessionId?: string;
+  language?: string;
+}) {
+  const items = report.transcript ?? [];
+  const focus = focusItem(items);
+  const target = focus && goal(focus);
   const cog = report.cognitive;
   const comparison = report.comparison;
   const voice = report.voice_insights;
@@ -51,18 +66,35 @@ export default function ReportView({ report }: { report: ReportResponse }) {
             <ScorePanel label="Overall" score={report.overall_score} />
           </div>
           <div className="min-w-0 flex-1">
-            <RoundPath
-              hr={report.hr_score}
-              technical={report.technical_score}
-              stress={report.stress_score}
-            />
+            <RoundPath hr={report.hr_score} technical={report.technical_score} stress={report.stress_score} />
           </div>
         </div>
         <p className="mt-3 text-xs text-ri-text-mute">
-          Based on {report.total_questions} evaluated answer{report.total_questions !== 1 ? "s" : ""}
+          Based on {report.total_questions} evaluated answer{report.total_questions !== 1 ? "s" : ""}. Overall
+          and round scores average the original answer scores. The AI assesses four criteria per question.
+          Short answers may receive a rule-based score. These estimates can vary.
         </p>
       </section>
 
+      {items.length > 0 && (
+        <section id="studio" className="space-y-4">
+          <h2 className="editorial text-3xl">Replay studio</h2>
+          {target && focus && (
+            <div className="coaching">
+              <p className="ri-eyebrow">
+                Start with question {items.indexOf(focus) + 1} · {label(target.key)}
+              </p>
+              <p className="mt-2 text-sm">{target.tip}</p>
+              <p className="hint mt-2">Lowest rubric score in this interview · {target.score}/10</p>
+            </div>
+          )}
+          <Transcript
+            items={items}
+            sessionId={sessionId}
+            language={language ?? report.language ?? undefined}
+          />
+        </section>
+      )}
       {/* ── Comparison to own past sessions ── */}
       {comparison && (
         <section>
@@ -78,7 +110,9 @@ export default function ReportView({ report }: { report: ReportResponse }) {
                 >
                   <div
                     className="text-xl font-extrabold"
-                    style={{ color: flat ? "var(--ri-text-mute)" : up ? "var(--ri-good-line)" : "var(--ri-stress)" }}
+                    style={{
+                      color: flat ? "var(--ri-text-mute)" : up ? "var(--ri-good-line)" : "var(--ri-stress)",
+                    }}
                   >
                     {/* This used to be preceded by {flat ? "" : up ? "" : ""} --
                         what was left of an up/down glyph after the emoji
@@ -105,28 +139,47 @@ export default function ReportView({ report }: { report: ReportResponse }) {
         <section>
           <h3 className="ri-eyebrow mb-3">Voice &amp; delivery</h3>
           <p className="text-xs text-ri-text-mute mb-3">
-            Based on {voice.voiced_answer_count} voice-recorded answer{voice.voiced_answer_count !== 1 ? "s" : ""} in this session.
+            Based on {voice.voiced_answer_count} voice-recorded answer
+            {voice.voiced_answer_count !== 1 ? "s" : ""} in this session.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Stat label="Filler words" value={String(voice.total_filler_words)}
-              sub={`${(voice.avg_filler_ratio * 100).toFixed(0)}% of words avg.`} />
-            <Stat label="Avg. pace" value={voice.avg_words_per_minute != null ? `${voice.avg_words_per_minute.toFixed(0)} wpm` : "N/A"} />
-            <Stat label="Hesitation pauses" value={voice.total_hesitation_pauses != null ? String(voice.total_hesitation_pauses) : "N/A"} />
-            <Stat label="Confidence" value={voice.avg_confidence_score != null ? `${voice.avg_confidence_score.toFixed(1)}/10` : "N/A"} />
+            <Stat
+              label="Filler words"
+              value={String(voice.total_filler_words)}
+              sub={`${(voice.avg_filler_ratio * 100).toFixed(0)}% of words avg.`}
+            />
+            <Stat
+              label="Avg. pace"
+              value={
+                voice.avg_words_per_minute != null ? `${voice.avg_words_per_minute.toFixed(0)} wpm` : "N/A"
+              }
+            />
+            <Stat
+              label="Hesitation pauses"
+              value={voice.total_hesitation_pauses != null ? String(voice.total_hesitation_pauses) : "N/A"}
+            />
+            <Stat
+              label="Confidence"
+              value={
+                voice.avg_confidence_score != null ? `${voice.avg_confidence_score.toFixed(1)}/10` : "N/A"
+              }
+            />
           </div>
           {voice.recurring_signals.length > 0 && (
             <div className="mt-3">
               <p className="text-sm font-semibold mb-1">Recurring patterns</p>
               <ul className="space-y-1">
                 {voice.recurring_signals.map((s, i) => (
-                  <ListItem key={i} kind="pattern">{s}</ListItem>
+                  <ListItem key={i} kind="pattern">
+                    {s}
+                  </ListItem>
                 ))}
               </ul>
             </div>
           )}
           <p className="text-xs text-ri-text-mute mt-2 italic">
-            Confidence is a heuristic from filler words, pace, and pauses in your recordings — not a
-            validated psychological measurement.
+            Confidence is a heuristic from filler words, pace, and pauses in your recordings — not a validated
+            psychological measurement.
           </p>
         </section>
       )}
@@ -139,9 +192,7 @@ export default function ReportView({ report }: { report: ReportResponse }) {
       {report.summary && (
         <section>
           <p className="ri-eyebrow mb-2">Interviewer&apos;s note</p>
-          <p className="ri-ruled ri-ruled-margin py-1 pr-2 text-[15px] text-ri-text">
-            {report.summary}
-          </p>
+          <p className="ri-ruled ri-ruled-margin py-1 pr-2 text-[15px] text-ri-text">{report.summary}</p>
         </section>
       )}
 
@@ -150,29 +201,41 @@ export default function ReportView({ report }: { report: ReportResponse }) {
           were kept with it; [] means a session with nothing answered. The
           note is worded to be true either way, including against an API
           that has not been redeployed yet. */}
-      {report.transcript && report.transcript.length > 0 ? (
-        <Transcript items={report.transcript} />
-      ) : report.transcript === undefined && report.total_questions > 0 ? (
+      {report.transcript === undefined && report.total_questions > 0 ? (
         <p className="text-xs text-ri-text-mute">
           Answer-by-answer detail isn&apos;t available for this report.
         </p>
       ) : null}
 
       {/* ── Behavioural analysis ── */}
-      {(report.consistency || report.pressure_performance || report.behavior_summary || report.behavior_tags.length > 0) && (
+      {(report.consistency ||
+        report.pressure_performance ||
+        report.behavior_summary ||
+        report.behavior_tags.length > 0) && (
         <section>
           <h3 className="ri-eyebrow mb-3">Behavioural analysis</h3>
           {report.behavior_tags.length > 0 && (
             <div className="flex gap-2 flex-wrap mb-3">
               {report.behavior_tags.map((t, i) => (
-                <span key={i} className="px-2.5 py-1 rounded-full text-xs font-semibold bg-ri-chip-bg text-ri-chip-fg">
+                <span
+                  key={i}
+                  className="px-2.5 py-1 rounded-full text-xs font-semibold bg-ri-chip-bg text-ri-chip-fg"
+                >
                   {t}
                 </span>
               ))}
             </div>
           )}
-          {report.consistency && <p className="text-sm mb-1"><b>Consistency:</b> {report.consistency}</p>}
-          {report.pressure_performance && <p className="text-sm mb-3"><b>Under pressure:</b> {report.pressure_performance}</p>}
+          {report.consistency && (
+            <p className="text-sm mb-1">
+              <b>Consistency:</b> {report.consistency}
+            </p>
+          )}
+          {report.pressure_performance && (
+            <p className="text-sm mb-3">
+              <b>Under pressure:</b> {report.pressure_performance}
+            </p>
+          )}
           {/* behavior_summary is cut, not restyled. Observed on a real report:
               it renders "Strong in Structure -- solid scores in 1/1 answers"
               and the Strengths list below it renders the same sentence
@@ -190,6 +253,10 @@ export default function ReportView({ report }: { report: ReportResponse }) {
       {cog && (
         <section>
           <h3 className="ri-eyebrow mb-3">Cognitive profile</h3>
+          <p className="hint mb-3">
+            These are tentative patterns in this session. Timing includes time spent reading or typing. Treat
+            them as prompts for reflection.
+          </p>
           {cog.thinking_fingerprint && (
             <dl className="mb-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
               <TraitMeter label="Analytical depth" level={cog.thinking_fingerprint.analytical_depth} />
@@ -205,7 +272,8 @@ export default function ReportView({ report }: { report: ReportResponse }) {
           )}
           {cog.thinking_style && (
             <p className="text-sm mb-2">
-              <b>Thinking style:</b> <code className="bg-ri-surface-mute px-1.5 py-0.5 rounded">{cog.thinking_style}</code>{" "}
+              <b>Thinking style:</b>{" "}
+              <code className="bg-ri-surface-mute px-1.5 py-0.5 rounded">{cog.thinking_style}</code>{" "}
               (confidence {(cog.thinking_style_confidence * 100).toFixed(0)}%)
             </p>
           )}
@@ -329,9 +397,7 @@ const ITEM_STYLES: Record<ItemKind, string> = {
 };
 
 function ListItem({ kind, children }: { kind: ItemKind; children: React.ReactNode }) {
-  return (
-    <li className={`text-sm px-3 py-2 rounded-lg border ${ITEM_STYLES[kind]}`}>{children}</li>
-  );
+  return <li className={`text-sm px-3 py-2 rounded-lg border ${ITEM_STYLES[kind]}`}>{children}</li>;
 }
 
 const NOTE_MARKS = {
@@ -373,11 +439,7 @@ function DebriefNotes({
               <ul>
                 {items.map((item, i) => (
                   <li key={i} className="flex gap-2">
-                    <span
-                      aria-hidden
-                      className="w-3 shrink-0 text-center font-semibold"
-                      style={{ color }}
-                    >
+                    <span aria-hidden className="w-3 shrink-0 text-center font-semibold" style={{ color }}>
                       {mark}
                     </span>
                     <span className="min-w-0">{item}</span>

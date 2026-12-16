@@ -91,6 +91,7 @@ def decide_next_step(
     max_questions: int = DEFAULT_MAX_QUESTIONS,
     stress_limit: int = DEFAULT_STRESS_LIMIT,
     cognitive_profile: Optional[Dict] = None,
+    hr_scores_count: Optional[int] = None,
 ) -> Dict:
     """
     Decide the next state and agent.
@@ -110,7 +111,9 @@ def decide_next_step(
     max_questions = max(1, int(max_questions or DEFAULT_MAX_QUESTIONS))
     stress_limit = _stress_limit(stress_limit)
 
-    post_hr_scores = _scores_after_hr(score_history)
+    # Skipping a warm-up must not discard a later technical score.
+    post_hr_scores = (_scores_after_hr(score_history) if hr_scores_count is None
+                      else score_history[hr_scores_count:])
     # Momentum / stress trigger uses only post-HR performance (not HR warm-up scores).
     avg_score = _average(post_hr_scores[-3:]) if post_hr_scores else None
     latest_score = score_history[-1] if score_history else None

@@ -117,6 +117,7 @@ def add_interaction(request: AddInteractionRequest):
         },
         response_time_seconds=request.response_time_seconds,
         voice_analysis=request.voice_analysis,
+        evidence=request.evidence,
     )
     if session_manager.has_store_consent(request.session_id):
         db.save_interaction(request.session_id, interaction,
@@ -243,6 +244,7 @@ def _build_transcript(history: list) -> list:
             "round": item.get("round") or item.get("round_type") or "",
             "final_score": float(item.get("final_score") or 0.0),
             "scores": item.get("scores") or {},
+            "evidence": item.get("evidence") or {},
             "feedback": {
                 k: v for k, v in (item.get("feedback") or {}).items()
                 if isinstance(v, str) and v.strip()
@@ -280,12 +282,13 @@ def generate_final_report(session_id: str, current=Depends(get_optional_user)):
     # The transcript goes into the report dict itself, before saving, so a
     # report reopened from History carries the answers it was judged on.
     report["transcript"] = _build_transcript(history)
+    report["language"] = session_manager.get_session_language(session_id)
 
     # Compare against the user's own past sessions BEFORE saving this one,
     # so the comparison never includes the report being generated right now.
     user_id = session_manager.get_session_user_id(session_id)
     if user_id is not None and db.is_enabled():
-        past_reports = db.get_user_reports(user_id)
+        past_reports = [r for r in db.get_user_reports(user_id) if r.get("session_id") != session_id]
         report["comparison"] = compare_to_past_reports(report, past_reports)
 
     if session_manager.has_store_consent(session_id):
@@ -312,6 +315,7 @@ def generate_final_report(session_id: str, current=Depends(get_optional_user)):
         comparison            = report.get("comparison"),
         voice_insights        = report.get("voice_insights"),
         transcript            = report.get("transcript", []),
+        language              = report.get("language"),
     )
 
 
@@ -333,9 +337,10 @@ def download_report_pdf(session_id: str, current=Depends(get_optional_user)):
 
     user_id = session_manager.get_session_user_id(session_id)
     if user_id is not None and db.is_enabled():
-        past_reports = db.get_user_reports(user_id)
+        past_reports = [r for r in db.get_user_reports(user_id) if r.get("session_id") != session_id]
         report["comparison"] = compare_to_past_reports(report, past_reports)
 
+    report["transcript"] = _build_transcript(history)
     candidate_name = ""
     if current:
         user = db.get_user_by_id(current["user_id"])
@@ -363,11 +368,15 @@ def replay_compare_endpoint(request: ReplayCompareRequest):
         old_scores=request.old_scores,
         old_final_score=request.old_final_score,
         new_answer=request.new_answer,
+        language=request.language,
         answer_type=request.answer_type,
     )
     return ReplayCompareResponse(
         old_score=out["old_score"],
         new_score=out.get("new_score"),
+        new_scores=out.get("new_scores"),
+        new_feedback=out.get("new_feedback"),
+        new_evidence=out.get("new_evidence", {}),
         improvement=out.get("improvement"),
         changes_detected=out.get("changes_detected", []),
         learning_insight=out.get("learning_insight", ""),

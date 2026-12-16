@@ -1,1190 +1,179 @@
-"use client";
-
-import { Suspense, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import * as api from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
-import { friendlyError, isAbortError, useAbortSignal, useHealth, useResultFocus, useSlowRequest } from "@/lib/hooks";
-import { announce } from "@/lib/announce";
-import type { CleanedResume, EvaluateResponse, ReportResponse, VoiceAnalysis } from "@/lib/types";
-import {
-  Alert,
-  Card,
-  PrimaryButton,
-  ProgressTrack,
-  ROUND_ACCENT,
-  ROUND_LABEL,
-  RoundBadge,
-  RoundProgress,
-  ScorePanel,
-  SecondaryButton,
-  TextArea,
-  Thinking,
-} from "@/components/ui";
-import ReportView from "@/components/ReportView";
-import AnswerPacing from "@/components/AnswerPacing";
-import ScoreVerdict from "@/components/ScoreVerdict";
-import { ResumePicker } from "@/components/ResumePicker";
-import RoundExplorer from "@/components/RoundExplorer";
-import { RoomAmbience } from "@/components/Ambience";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowRight,
-  Check,
-  Download,
-  Lightbulb,
-  Mic,
-  RotateCcw,
-  Sparkles,
-  Square,
-  TriangleAlert,
-  Volume2,
-} from "lucide-react";
-
-const MAX_QUESTIONS = 10;
-
-const ROLE_PRESETS = [
-  "None",
-  "Backend Engineer",
-  "Frontend Engineer",
-  "Full-Stack Engineer",
-  "Data Scientist",
-  "Data Analyst",
-  "DevOps / SRE",
-  "Mobile Developer",
-  "QA / Test Engineer",
-  "Product Manager",
-  "General Software Engineer",
-];
-
-const LANGUAGE_PRESETS = [
-  "English",
-  "Spanish",
-  "French",
-  "German",
-  "Portuguese",
-  "Hindi",
-  "Mandarin Chinese",
-  "Japanese",
-  "Arabic",
-];
-
-type Phase = "setup" | "interview" | "report";
-
-type FetchOpts = {
-  count: number;
-  round: string;
-  difficulty: string;
-  scoreHist: number[];
-  stressC: number;
-  used: string[];
-  cleanedOverride?: CleanedResume;
-  sessionOverride?: string;
-  roleOverride?: string | null;
-  langOverride?: string | null;
-};
-
-// An interview is a long, expensive thing to build: ten model round-trips
-// and however long the person spent writing each answer. Losing it to an
-// accidental refresh, a phone backgrounding the tab, or a mis-hit browser
-// back is the worst thing this app can do to someone, so the in-progress
-// session is mirrored to localStorage.
-//
-// The resume FILE is deliberately not stored -- a File can't be serialised
-// and isn't needed once the backend has parsed it. `cleaned` (the parsed
-// skills/projects/experience) is what every later request actually uses.
-const SESSION_KEY = "reflectinterview_session_v1";
-
-type PersistedSession = {
-  sessionId: string;
-  cleaned: CleanedResume;
-  count: number;
-  round: string;
-  difficulty: string;
-  scoreHistory: number[];
-  stressCount: number;
-  usedSkills: string[];
-  askedQuestions: string[];
-  currentQuestion: string | null;
-  storedCount: number;
-  role: string;
-  language: string;
-  interviewComplete: boolean;
-  completionNotice: string;
-};
-
-function speakText(text: string) {
-  if (!("speechSynthesis" in window)) {
-    alert("Speech synthesis isn't supported in this browser.");
-    return;
-  }
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-}
-
-function InterviewSessionInner() {
-  const { token } = useAuth();
-  const { health } = useHealth();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  // A reset-password email currently links to /?reset_token=... (see
-  // reset-password/page.tsx for why) -- catch that here and forward it to
-  // the real page instead of showing the interview setup screen underneath.
-  useEffect(() => {
-    const resetToken = searchParams.get("reset_token");
-    if (resetToken) router.replace(`/reset-password?token=${encodeURIComponent(resetToken)}`);
-  }, [searchParams, router]);
-
-  const storageEnabled = health?.storage === "postgres";
-
-  // ── Setup phase state ──────────────────────────────────────────────────
-  const [phase, setPhase] = useState<Phase>("setup");
-  const [resumeMethod, setResumeMethod] = useState<"paste" | "upload">("paste");
-  const [resumeText, setResumeText] = useState("");
-  const [resumeFile, setResumeFile] = useState<File | null>(null);
-  const [role, setRole] = useState("None");
-  const [language, setLanguage] = useState("English");
-  const [storeConsent, setStoreConsent] = useState(false);
-  const [setupError, setSetupError] = useState<string | null>(null);
-  const [setupLoading, setSetupLoading] = useState(false);
-  const setupSlow = useSlowRequest(setupLoading, 5000);
-
-  // ── Interview phase state ──────────────────────────────────────────────
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [cleaned, setCleaned] = useState<CleanedResume | null>(null);
-  const [count, setCount] = useState(0);
-  const [round, setRound] = useState("hr");
-  const [difficulty, setDifficulty] = useState("medium");
-  const [scoreHistory, setScoreHistory] = useState<number[]>([]);
-  const [stressCount, setStressCount] = useState(0);
-  const [usedSkills, setUsedSkills] = useState<string[]>([]);
-  // Every question asked so far, verbatim. used_skills only steers which
-  // skill gets picked; without the questions themselves the generator
-  // re-asks the same thing about the same project in different words.
-  const [askedQuestions, setAskedQuestions] = useState<string[]>([]);
-  const [currentQuestion, setCurrentQuestion] = useState<string | null>(null);
-  const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
-  const [interviewComplete, setInterviewComplete] = useState(false);
-  const [completionNotice, setCompletionNotice] = useState("");
-  const [storedCount, setStoredCount] = useState(0);
-  const [nextLoading, setNextLoading] = useState(false);
-  const [interviewError, setInterviewError] = useState<string | null>(null);
-  const [questionStartedAt, setQuestionStartedAt] = useState<number | null>(null);
-
-  // ── Answer + evaluation state ──────────────────────────────────────────
-  const [answer, setAnswer] = useState("");
-  const [evaluated, setEvaluated] = useState(false);
-  const [evalResult, setEvalResult] = useState<EvaluateResponse | null>(null);
-  // Focus lands on the feedback when it arrives; without it the user is
-  // left on the "Evaluate answer" button with the result rendered below.
-  const evalRef = useResultFocus<HTMLDivElement>(evalResult !== null);
-  const [evalLoading, setEvalLoading] = useState(false);
-  const [evalError, setEvalError] = useState<string | null>(null);
-
-  // ── Voice recording state ──────────────────────────────────────────────
-  const [recording, setRecording] = useState(false);
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-  const [transcribing, setTranscribing] = useState(false);
-  const [voiceAnalysis, setVoiceAnalysis] = useState<VoiceAnalysis | null>(null);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // ── Report phase state ─────────────────────────────────────────────────
-  const [report, setReport] = useState<ReportResponse | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
-  const [pdfLoading, setPdfLoading] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmFinish, setConfirmFinish] = useState(false);
-
-  // The exact arguments of the last question fetch, so a failed one can be
-  // retried as itself rather than forcing the user to start over.
-  const lastFetchOptsRef = useRef<FetchOpts | null>(null);
-  const restoredRef = useRef(false);
-
-  const nextStartSignal = useAbortSignal();
-  const nextQuestionSignal = useAbortSignal();
-  const nextEvalSignal = useAbortSignal();
-  const nextReportSignal = useAbortSignal();
-
-  // ── Setup: start interview ─────────────────────────────────────────────
-  async function handleStart() {
-    setSetupError(null);
-    const hasInput = (resumeMethod === "paste" && resumeText.trim()) || (resumeMethod === "upload" && resumeFile);
-    if (!hasInput) {
-      setSetupError("Please paste your resume or upload a PDF first.");
-      return;
-    }
-    const signal = nextStartSignal();
-    setSetupLoading(true);
-    try {
-      const langValue = language !== "English" ? language : null;
-      const roleValue = role !== "None" ? role : null;
-
-      const { session_id } = await api.startSession(
-        { store_consent: storeConsent, language: langValue },
-        token,
-        signal,
-      );
-      const { cleaned: cleanedData } = await api.parseResume(
-        {
-          text: resumeMethod === "paste" ? resumeText.trim() : undefined,
-          file: resumeMethod === "upload" ? resumeFile! : undefined,
-          sessionId: session_id,
-        },
-        signal,
-      );
-
-      setSessionId(session_id);
-      setCleaned(cleanedData);
-      setPhase("interview");
-
-      // Fetch the first question immediately, same as the setup->interview
-      // transition in the Streamlit app.
-      await fetchNextQuestion({
-        count: 0,
-        round: "hr",
-        difficulty: "medium",
-        scoreHist: [],
-        stressC: 0,
-        used: [],
-        cleanedOverride: cleanedData,
-        sessionOverride: session_id,
-        roleOverride: roleValue,
-        langOverride: langValue,
-      });
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setSetupError(friendlyError(err));
-    } finally {
-      if (!signal.aborted) setSetupLoading(false);
-    }
-  }
-
-  const roleValueRef = useRef<string | null>(null);
-  const langValueRef = useRef<string | null>(null);
-
-  // Restore an interrupted interview once, on mount. State updates happen
-  // inside a callback rather than the effect body, which is what
-  // react-hooks/set-state-in-effect wants and matches auth-context.
-  useEffect(() => {
-    let cancelled = false;
-    // A microtask, NOT requestAnimationFrame. rAF is throttled to zero
-    // whenever the tab is not painting, so a session restored into a
-    // background or unfocused tab would silently never happen -- exactly the
-    // failure that made the old score count-up display a wrong number. The
-    // deferral only exists to satisfy react-hooks/set-state-in-effect, and a
-    // microtask satisfies it just as well while always running. Same pattern
-    // as history/page.tsx.
-    Promise.resolve().then(() => {
-      // The guard is claimed here rather than in the effect body: StrictMode
-      // mounts, unmounts and remounts in development, and a guard set on the
-      // way in would block the second mount from ever restoring.
-      if (cancelled || restoredRef.current) return;
-      restoredRef.current = true;
-
-      let raw: string | null = null;
-      try {
-        raw = localStorage.getItem(SESSION_KEY);
-      } catch {
-        return; // private mode / blocked storage -- nothing to restore
-      }
-      if (!raw) return;
-      try {
-        const saved: PersistedSession = JSON.parse(raw);
-        if (!saved.sessionId || !saved.cleaned) return;
-        setSessionId(saved.sessionId);
-        setCleaned(saved.cleaned);
-        setCount(saved.count);
-        setRound(saved.round);
-        setDifficulty(saved.difficulty);
-        setScoreHistory(saved.scoreHistory ?? []);
-        setStressCount(saved.stressCount ?? 0);
-        setUsedSkills(saved.usedSkills ?? []);
-        setAskedQuestions(saved.askedQuestions ?? []);
-        setCurrentQuestion(saved.currentQuestion);
-        setStoredCount(saved.storedCount ?? 0);
-        setRole(saved.role ?? "None");
-        setLanguage(saved.language ?? "English");
-        setInterviewComplete(saved.interviewComplete ?? false);
-        setCompletionNotice(saved.completionNotice ?? "");
-        roleValueRef.current = saved.role && saved.role !== "None" ? saved.role : null;
-        langValueRef.current =
-          saved.language && saved.language !== "English" ? saved.language : null;
-        setQuestionStartedAt(Date.now());
-        setPhase("interview");
-      } catch {
-        try {
-          localStorage.removeItem(SESSION_KEY);
-        } catch {
-          /* nothing useful to do if storage is unavailable */
-        }
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Mirror the live interview to storage. Only writes during the interview
-  // phase -- the setup screen has nothing worth restoring, and the report
-  // is regenerated from the server-side session anyway.
-  useEffect(() => {
-    if (phase !== "interview" || !sessionId || !cleaned) return;
-    const snapshot: PersistedSession = {
-      sessionId,
-      cleaned,
-      count,
-      round,
-      difficulty,
-      scoreHistory,
-      stressCount,
-      usedSkills,
-      askedQuestions,
-      currentQuestion,
-      storedCount,
-      role,
-      language,
-      interviewComplete,
-      completionNotice,
-    };
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(snapshot));
-    } catch {
-      /* quota or blocked storage -- persistence is a nicety, never a blocker */
-    }
-  }, [
-    phase, sessionId, cleaned, count, round, difficulty, scoreHistory, stressCount,
-    usedSkills, askedQuestions, currentQuestion, storedCount, role, language, interviewComplete,
-    completionNotice,
-  ]);
-
-  function clearSavedSession() {
-    try {
-      localStorage.removeItem(SESSION_KEY);
-    } catch {
-      /* see above */
-    }
-  }
-
-  function retryLastQuestion() {
-    const opts = lastFetchOptsRef.current;
-    if (opts) fetchNextQuestion(opts);
-  }
-
-  async function fetchNextQuestion(opts: FetchOpts) {
-    lastFetchOptsRef.current = opts;
-    const activeCleaned = opts.cleanedOverride || cleaned;
-    const activeSession = opts.sessionOverride || sessionId;
-    if (opts.roleOverride !== undefined) roleValueRef.current = opts.roleOverride;
-    if (opts.langOverride !== undefined) langValueRef.current = opts.langOverride;
-    if (!activeCleaned) return;
-
-    const signal = nextQuestionSignal();
-    setNextLoading(true);
-    setInterviewError(null);
-    try {
-      const result = await api.nextQuestion(
-        {
-          count: opts.count,
-          skills: activeCleaned.skills,
-          projects: activeCleaned.projects,
-          experience: activeCleaned.experience,
-          used_skills: opts.used,
-          asked_questions: askedQuestions,
-          current_round: opts.round,
-          score_history: opts.scoreHist,
-          difficulty: opts.difficulty,
-          stress_count: opts.stressC,
-          max_questions: MAX_QUESTIONS,
-          session_id: activeSession || undefined,
-          role: roleValueRef.current,
-          language: langValueRef.current,
-        },
-        signal,
-      );
-
-      if (result.should_end) {
-        setInterviewComplete(true);
-        setCurrentQuestion(null);
-        setCompletionNotice(result.decision_reason || "");
-        return;
-      }
-      if (result.is_error) {
-        setInterviewError(result.question);
-        return;
-      }
-
-      const wasHr = opts.round === "hr";
-      let newUsed = opts.used;
-      if (result.round === "technical") {
-        newUsed = [...opts.used];
-        for (const skill of activeCleaned.skills) {
-          if (result.question.toLowerCase().includes(skill.toLowerCase()) && !newUsed.includes(skill)) {
-            newUsed.push(skill);
-          }
-        }
-        setUsedSkills(newUsed);
-      }
-
-      if (wasHr && result.round === "technical") {
-        setTransitionMessage(
-          "Let's move into the technical portion — the next questions will focus on your skills and projects in more depth.",
-        );
-      } else if (result.round === "stress" && opts.round !== "stress") {
-        setTransitionMessage(
-          "We'll switch to a short rapid-fire stretch to see how you reason under a little more time pressure.",
-        );
-      } else {
-        setTransitionMessage(null);
-      }
-
-      setCurrentQuestion(result.question);
-      setAskedQuestions((prev) => [...prev, result.question]);
-      // The question itself, not a summary of it -- it is short, and it is
-      // the one piece of text the user cannot proceed without having read.
-      announce(
-        `${ROUND_LABEL[result.round] || result.round}, question ${result.count}. ${result.question}`,
-      );
-      setRound(result.round);
-      setCount(result.count);
-      setDifficulty(result.difficulty);
-      setStressCount(result.stress_count);
-      setQuestionStartedAt(Date.now());
-      setAnswer("");
-      setEvaluated(false);
-      setEvalResult(null);
-      setVoiceAnalysis(null);
-      setAudioBlob(null);
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setInterviewError(friendlyError(err));
-    } finally {
-      if (!signal.aborted) setNextLoading(false);
-    }
-  }
-
-  // ── Voice recording ─────────────────────────────────────────────────────
-  async function startRecording() {
-    setVoiceError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      chunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        setAudioBlob(blob);
-        stream.getTracks().forEach((t) => t.stop());
-      };
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setRecording(true);
-    } catch {
-      setVoiceError("Couldn't access your microphone. Check browser permissions.");
-    }
-  }
-
-  function stopRecording() {
-    mediaRecorderRef.current?.stop();
-    setRecording(false);
-  }
-
-  async function transcribeRecording() {
-    if (!audioBlob) return;
-    setTranscribing(true);
-    setVoiceError(null);
-    try {
-      const result = await api.transcribeAudio(audioBlob);
-      if (result.is_error) {
-        setVoiceError(result.text);
-      } else {
-        setAnswer(result.text);
-        setVoiceAnalysis(result.voice_analysis);
-      }
-    } catch (err) {
-      setVoiceError(friendlyError(err));
-    } finally {
-      setTranscribing(false);
-    }
-  }
-
-  // ── Evaluate answer ──────────────────────────────────────────────────────
-  async function handleEvaluate() {
-    if (!answer.trim() || !currentQuestion || !sessionId) return;
-    const signal = nextEvalSignal();
-    setEvalLoading(true);
-    setEvalError(null);
-    try {
-      const langValue = language !== "English" ? language : null;
-      const result = await api.evaluateAnswer(
-        {
-          question: currentQuestion,
-          answer: answer.trim(),
-          answer_type: round,
-          language: langValue,
-        },
-        signal,
-      );
-      setEvalResult(result);
-      setEvaluated(true);
-      if (!result.error) {
-        // Score plus the single most actionable line. The full breakdown
-        // stays on screen to be read rather than recited.
-        announce(
-          `Scored ${result.final_score.toFixed(1)} out of 10. ` +
-            `Improvement: ${result.feedback.improvement}`,
-        );
-      }
-
-      const responseTime = questionStartedAt ? (Date.now() - questionStartedAt) / 1000 : undefined;
-      if (!result.error) {
-        // The score goes into local history FIRST, outside the persistence
-        // call. It used to sit inside the try below, after the await -- so
-        // whenever saving failed (and that catch is deliberately silent),
-        // the score was silently dropped.
-        //
-        // That is not a cosmetic loss: score_history is what the backend's
-        // decide_next_step reads to compute avg_score, and avg_score is the
-        // sole trigger for the stress round. A dropped history meant
-        // avg_score stayed None and the stress round could never fire no
-        // matter how the candidate actually performed -- the interview
-        // silently stopped adapting. Interview logic must not depend on a
-        // best-effort storage call.
-        setScoreHistory((h) => [...h, result.final_score]);
-
-        try {
-          await api.addInteraction({
-            session_id: sessionId,
-            question: currentQuestion,
-            answer: answer.trim(),
-            round_type: round,
-            scores: result.scores,
-            final_score: result.final_score,
-            feedback: result.feedback,
-            response_time_seconds: responseTime,
-            voice_analysis: voiceAnalysis || undefined,
-          });
-          // storedCount is only ever the count of answers actually SAVED --
-          // it labels "N answers saved to this session", so it stays tied to
-          // the call succeeding. UI that means "has answered anything" gates
-          // on scoreHistory.length instead.
-          setStoredCount((c) => c + 1);
-        } catch {
-          // Best-effort, same as the Streamlit app -- don't block the user
-          // if session storage fails.
-        }
-      }
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setEvalError(friendlyError(err));
-    } finally {
-      if (!signal.aborted) setEvalLoading(false);
-    }
-  }
-
-  function handleSkip() {
-    fetchNextQuestion({
-      count,
-      round,
-      difficulty,
-      scoreHist: scoreHistory,
-      stressC: stressCount,
-      used: usedSkills,
-    });
-  }
-
-  function handleNext() {
-    fetchNextQuestion({
-      count,
-      round,
-      difficulty,
-      scoreHist: scoreHistory,
-      stressC: stressCount,
-      used: usedSkills,
-    });
-  }
-
-  async function handleGenerateReport() {
-    if (!sessionId) return;
-    const signal = nextReportSignal();
-    setReportLoading(true);
-    setReportError(null);
-    try {
-      const result = await api.generateReport(sessionId, token, signal);
-      setReport(result);
-      setPhase("report");
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setReportError(friendlyError(err));
-    } finally {
-      if (!signal.aborted) setReportLoading(false);
-    }
-  }
-
-  async function handleDownloadPdf() {
-    if (!sessionId) return;
-    setPdfLoading(true);
-    try {
-      const blob = await api.downloadReportPdf(sessionId, token);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `interview_report_${sessionId.slice(0, 8)}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setReportError(friendlyError(err));
-    } finally {
-      setPdfLoading(false);
-    }
-  }
-
-  function handleResetInterview() {
-    setConfirmReset(false);
-    setConfirmFinish(false);
-    clearSavedSession();
-    setPhase("setup");
-    setSessionId(null);
-    setCleaned(null);
-    setCount(0);
-    setRound("hr");
-    setDifficulty("medium");
-    setScoreHistory([]);
-    setStressCount(0);
-    setUsedSkills([]);
-    setAskedQuestions([]);
-    setCurrentQuestion(null);
-    setTransitionMessage(null);
-    setInterviewComplete(false);
-    setCompletionNotice("");
-    setStoredCount(0);
-    setAnswer("");
-    setEvaluated(false);
-    setEvalResult(null);
-    setVoiceAnalysis(null);
-    setAudioBlob(null);
-    setReport(null);
-    setReportError(null);
-  }
-
-  // ── Render: report phase ────────────────────────────────────────────────
-  if (phase === "report" && report) {
-    return (
-      <div className="ri-enter space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="ri-eyebrow">Session complete</p>
-            <h1 className="ri-display mt-1 text-3xl">Final report</h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <SecondaryButton onClick={handleDownloadPdf} disabled={pdfLoading}>
-              <Download size={15} strokeWidth={1.75} aria-hidden />
-              {pdfLoading ? "Preparing…" : "Download PDF"}
-            </SecondaryButton>
-            <SecondaryButton onClick={handleResetInterview}>
-              <RotateCcw size={15} strokeWidth={1.75} aria-hidden />
-              New interview
-            </SecondaryButton>
-          </div>
-        </div>
-        {reportError && <Alert kind="error">{reportError}</Alert>}
-        <Card>
-            <ReportView report={report} />
-        </Card>
-      </div>
-    );
-  }
-
-  // ── Render: interview phase ─────────────────────────────────────────────
-  if (phase === "interview") {
-    return (
-      /* data-room swaps the token set wholesale for the stress round --
-         cooler, flatter surfaces, sharper corners, tighter line height,
-         faster motion. Scoped here rather than on <body> so the nav and
-         footer stay in the warm baseline and the shift reads as "this
-         round" rather than "the app changed". */
-      <div className="ri-enter space-y-5" data-room={round === "stress" ? "stress" : undefined}>
-        {/* The room takes the colour of the round in play. */}
-        <RoomAmbience round={round} />
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h1 className="ri-title text-lg tabular-nums">
-                Question {count}
-                <span className="font-normal text-ri-text-mute"> of {MAX_QUESTIONS}</span>
-              </h1>
-              <p className="mt-0.5 text-xs text-ri-text-mute">
-                {storedCount} answer{storedCount !== 1 ? "s" : ""} saved to this session
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              {/* Answers are already scored and stored server-side by this
-                  point, so refusing to hand over the report until all ten
-                  questions are done was withholding something already paid
-                  for. Reset was the only other exit, and it destroys them. */}
-              {scoreHistory.length > 0 && !interviewComplete && (
-                <SecondaryButton onClick={() => setConfirmFinish(true)} disabled={reportLoading}>
-                  {reportLoading ? "Generating…" : "Finish early"}
-                </SecondaryButton>
-              )}
-              <SecondaryButton onClick={() => setConfirmReset(true)}>
-                <RotateCcw size={15} strokeWidth={1.75} aria-hidden />
-                Reset
-              </SecondaryButton>
-            </div>
-          </div>
-
-          {/* Reset throws away every answer given so far and there is no undo.
-              It sat one click away from a button labelled with an icon, next
-              to the button people actually want. Irreversible actions get a
-              confirm step. */}
-          {/* Finishing early is not destructive the way Reset is -- the answers
-              survive -- but it does end the interview on one click and build
-              the report from a partial session. Same confirm shape as Reset,
-              and it names the number so the trade is explicit. */}
-          {confirmFinish && (
-            <Card>
-              <p className="text-sm">
-                <b>Finish now?</b>{" "}
-                <span className="text-ri-text-mute">
-                  {`You've answered ${scoreHistory.length} of ${MAX_QUESTIONS} — your report will be built from just those.`}
-                </span>
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <PrimaryButton onClick={handleGenerateReport} disabled={reportLoading}>
-                  {reportLoading ? "Generating…" : "Finish and get my report"}
-                </PrimaryButton>
-                <SecondaryButton onClick={() => setConfirmFinish(false)} disabled={reportLoading}>
-                  Keep going
-                </SecondaryButton>
-              </div>
-            </Card>
-          )}
-
-          {confirmReset && (
-            <Card className="border-ri-stress/30">
-              <p className="text-sm">
-                <b>Discard this interview?</b>{" "}
-                <span className="text-ri-text-mute">
-                  {scoreHistory.length > 0
-                    ? `${scoreHistory.length} answered question${scoreHistory.length !== 1 ? "s" : ""} and their scores will be deleted. This can't be undone.`
-                    : "You'll go back to the setup screen and start over."}
-                </span>
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <SecondaryButton onClick={handleResetInterview} className="!text-ri-stress">
-                  Discard and start over
-                </SecondaryButton>
-                <SecondaryButton onClick={() => setConfirmReset(false)}>Keep going</SecondaryButton>
-                {scoreHistory.length > 0 && (
-                  <PrimaryButton onClick={handleGenerateReport} disabled={reportLoading}>
-                    {reportLoading ? "Generating…" : "Finish and get my report"}
-                  </PrimaryButton>
-                )}
-              </div>
-            </Card>
-          )}
-          {/* Turns "how much longer is this?" from a guess into a glance --
-              and the bar takes the round's colour, so the escalation into
-              technical and stress is visible in the chrome, not just the badge. */}
-          <RoundProgress current={count} total={MAX_QUESTIONS} round={round} />
-        </div>
-
-        {transitionMessage && (
-          <Alert kind="info">
-            <span>{transitionMessage}</span>
-          </Alert>
-        )}
-
-        {interviewComplete ? (
-          <Card>
-              <Alert kind="success">
-                Interview session complete. {completionNotice} Generate your final report below when
-                you&apos;re ready.
-              </Alert>
-              <div className="mt-4">
-                <PrimaryButton onClick={handleGenerateReport} disabled={reportLoading}>
-                  {reportLoading ? "Generating report…" : "Generate final report"}
-                </PrimaryButton>
-              </div>
-              {reportError && (
-                <div className="mt-3">
-                  <Alert kind="error">{reportError}</Alert>
-                </div>
-              )}
-          </Card>
-        ) : interviewError ? (
-          /* A dead end here used to cost the whole interview: the only way
-             out of a failed question was Reset, which discards every answer
-             already given. Retrying re-runs the same request. */
-          <Card>
-            <Alert kind="error">{interviewError}</Alert>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <PrimaryButton onClick={retryLastQuestion} disabled={nextLoading}>
-                {nextLoading ? "Retrying…" : "Try again"}
-              </PrimaryButton>
-              {scoreHistory.length > 0 && (
-                <SecondaryButton onClick={handleGenerateReport} disabled={reportLoading}>
-                  {reportLoading ? "Generating…" : `Finish with ${scoreHistory.length} answered`}
-                </SecondaryButton>
-              )}
-            </div>
-          </Card>
-        ) : nextLoading && !currentQuestion ? (
-          <Card>
-              <Thinking
-                label={
-                  count === 0
-                    ? "Reading your resume… the first question takes longest while the model warms up."
-                    : "Writing the next question…"
-                }
-              />
-              <div className="mt-4">
-                <ProgressTrack />
-              </div>
-          </Card>
-        ) : currentQuestion ? (
-          <Card key={count} className="ri-enter">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <RoundBadge round={round} />
-                {/* Disclosure belongs in the room, not only on the landing
-                    page. By the time someone is three questions deep and
-                    being scored, the marketing copy is long gone -- and this
-                    is exactly the point where a persona can quietly start
-                    reading as a person. */}
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-ri-text-mute">
-                  <Sparkles size={12} strokeWidth={1.75} aria-hidden />
-                  AI interviewer
-                </span>
-              </div>
-              {/* The rule takes the active round's colour, so the escalation
-                  shows in the question itself, not only in the label above it. */}
-              {/* Ruled paper, not another flat block of body text: the
-                  question is the one thing on this screen that someone is
-                  saying to you, and an interview is somebody writing you
-                  down while you answer. The coloured rule on the left is
-                  the active round's, so the escalation shows in the
-                  question itself and not only in the label above it. */}
-              <p
-                className="ri-ruled ri-ruled-margin mt-3 py-1 pr-2 text-[17px]"
-                style={
-                  {
-                    "--ri-margin-color": ROUND_ACCENT[round] || ROUND_ACCENT.hr,
-                  } as React.CSSProperties
-                }
-              >
-                {currentQuestion}
-              </p>
-              <button
-                onClick={() => speakText(currentQuestion)}
-                className="ri-focus mt-3 flex items-center gap-1.5 text-sm text-ri-text-mute transition-colors hover:text-ri-text"
-              >
-                <Volume2 size={15} strokeWidth={1.75} aria-hidden />
-                Listen to the question
-              </button>
-
-              <div className="mt-5 space-y-3">
-                <TextArea
-                  label="Your answer"
-                  value={answer}
-                  onChange={setAnswer}
-                  placeholder="Type your answer, or record it below…"
-                  rows={5}
-                  onSubmit={() => {
-                    if (!evaluated && !evalLoading && answer.trim()) handleEvaluate();
-                  }}
-                  hint={
-                    <>
-                      Press <kbd className="rounded border border-ri-border bg-ri-surface-alt px-1 font-sans">Ctrl</kbd>
-                      {" + "}
-                      <kbd className="rounded border border-ri-border bg-ri-surface-alt px-1 font-sans">Enter</kbd>
-                      {" to submit."}
-                    </>
-                  }
-                />
-
-                <AnswerPacing text={answer} />
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {!recording ? (
-                    <SecondaryButton onClick={startRecording}>
-                      <Mic size={15} strokeWidth={1.75} aria-hidden />
-                      Record instead
-                    </SecondaryButton>
-                  ) : (
-                    <SecondaryButton onClick={stopRecording} className="!text-ri-stress">
-                      {/* Recording is the one genuinely live state in the app,
-                          so it is the one thing that pulses continuously. */}
-                      <Square
-                        size={13}
-                        strokeWidth={1.75}
-                        className="ri-rec"
-                        fill="currentColor"
-                        aria-hidden
-                      />
-                      Stop recording
-                    </SecondaryButton>
-                  )}
-                  {audioBlob && !recording && (
-                    <SecondaryButton onClick={transcribeRecording} disabled={transcribing}>
-                      {transcribing ? "Transcribing…" : "Transcribe into answer"}
-                    </SecondaryButton>
-                  )}
-                </div>
-
-                {voiceError && <Alert kind="error">{voiceError}</Alert>}
-                {voiceAnalysis && (
-                  <p className="text-xs leading-relaxed text-ri-text-mute">
-                    {voiceAnalysis.filler_words.filler_count} filler word
-                    {voiceAnalysis.filler_words.filler_count !== 1 ? "s" : ""} (
-                    {(voiceAnalysis.filler_words.filler_ratio * 100).toFixed(0)}% of words)
-                    {voiceAnalysis.pace && ` · ${voiceAnalysis.pace.words_per_minute.toFixed(0)} wpm (${voiceAnalysis.pace.pace_label})`}
-                    {voiceAnalysis.pauses && ` · ${voiceAnalysis.pauses.pause_count} pause${voiceAnalysis.pauses.pause_count !== 1 ? "s" : ""}`}
-                    {` · confidence ${voiceAnalysis.confidence.confidence_score.toFixed(1)}/10`}
-                    {" — measured from your recording, not from later edits to the text."}
-                  </p>
-                )}
-              </div>
-
-              {/* Stacked below sm: side by side the primary label wraps to two
-                  lines on a 375px screen and stretches Skip to match. */}
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <PrimaryButton
-                  onClick={handleEvaluate}
-                  disabled={evaluated || evalLoading || !answer.trim()}
-                  className="w-full sm:w-auto"
-                >
-                  {evalLoading ? "Evaluating…" : "Evaluate answer"}
-                </PrimaryButton>
-                <SecondaryButton onClick={handleSkip} disabled={nextLoading} className="w-full sm:w-auto">
-                  {nextLoading && !evalLoading ? "Skipping…" : "Skip"}
-                </SecondaryButton>
-              </div>
-
-              {/* Skipping used to grey the button out for several seconds with
-                  no other change on screen -- the question stayed put, so
-                  nothing said a request was in flight. The Thinking card only
-                  covers the case where there is no question yet. */}
-              {nextLoading && currentQuestion && (
-                <div className="mt-3">
-                  <Thinking label="Writing the next question…" />
-                </div>
-              )}
-
-              {/* Skipping is free, but it is not neutral: a skipped question
-                  produces no score, and the engine decides difficulty and
-                  whether to run a stress round from score history alone.
-                  Skip everything and the interview cannot adapt to you --
-                  worth saying once, where the decision is being made. */}
-              {!evaluated && !nextLoading && (
-                <p className="mt-2 text-xs text-ri-text-mute">
-                  Skipped questions aren&apos;t scored, so they don&apos;t shape the
-                  difficulty of what comes next.
-                </p>
-              )}
-
-              {evalLoading && (
-                <div className="mt-3">
-                  <Thinking label="Reading your answer…" />
-                </div>
-              )}
-
-              {evalError && <div className="mt-3"><Alert kind="error">{evalError}</Alert></div>}
-
-              {evalResult && (
-                <div
-                  ref={evalRef}
-                  tabIndex={-1}
-                  aria-label="Answer feedback and scores"
-                  className="ri-enter mt-6 space-y-5 border-t border-ri-border pt-5 outline-none"
-                >
-                  {/* Feedback first, scores second. What actually helps someone
-                      improve is "you paused before the result" -- the number is
-                      a summary of that, not a replacement for it. Leading with
-                      the number invites people to read the score and stop. */}
-                  <dl className="ri-stagger space-y-3">
-                    <FeedbackLine Icon={Check} label="Strength" tone="var(--ri-good-line)">
-                      {evalResult.feedback.strength}
-                    </FeedbackLine>
-                    <FeedbackLine Icon={TriangleAlert} label="Weakness" tone="var(--ri-warn-line)">
-                      {evalResult.feedback.weakness}
-                    </FeedbackLine>
-                    <FeedbackLine Icon={Lightbulb} label="Improvement" tone="var(--ri-accent)">
-                      {evalResult.feedback.improvement}
-                    </FeedbackLine>
-                  </dl>
-
-                  {/* Grid, not flex-wrap: there are five panels, so wrapping
-                      leaves the last alone on its row where flex-1 stretches it
-                      to full width -- one giant ring beside two small ones. */}
-                  <div className="ri-stagger grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
-                    <ScorePanel label="Overall" score={evalResult.final_score} />
-                    {Object.entries(evalResult.scores).map(([dim, val]) => (
-                      <ScorePanel key={dim} label={dim} score={val} />
-                    ))}
-                  </div>
-                  <ScoreVerdict
-                    key={currentQuestion}
-                    sessionId={sessionId}
-                    question={currentQuestion}
-                    round={round}
-                    score={evalResult.final_score}
-                    token={token}
-                  />
-
-                  <PrimaryButton onClick={handleNext} disabled={nextLoading}>
-                    {nextLoading ? "Loading next question…" : "Next question"}
-                    <ArrowRight size={15} strokeWidth={1.75} aria-hidden />
-                  </PrimaryButton>
-                </div>
-              )}
-          </Card>
-        ) : null}
-      </div>
-    );
-  }
-
-  // ── Render: setup phase ─────────────────────────────────────────────────
+import Link from "next/link";
+import Image from "next/image";
+import { redirect } from "next/navigation";
+import { ArrowRight, CirclePlay, FileScan, MessagesSquare, Repeat2, Plus } from "lucide-react";
+import { Brand } from "@/components/Brand";
+import { Example, Entry } from "@/components/Example";
+import "./landing.css";
+
+// Each side is a static family of engraving lines. No microphone data is represented.
+function Contours({ right = false }: { right?: boolean }) {
   return (
-    <div className="ri-enter space-y-8">
-      <div className="max-w-2xl pt-2 sm:pt-6">
-        <p className="ri-eyebrow">Adaptive AI interviewer</p>
-        <h1 className="ri-display mt-3 text-[2.25rem] sm:text-[3.25rem]">
-          Practice the interview before it counts.
-        </h1>
-        <p className="ri-prose mt-4 text-[17px] leading-relaxed text-ri-text-mute">
-          Paste your resume and get a full mock interview — an HR warm-up, technical questions
-          drawn from your own projects, and a stress round if your scores start slipping. Every
-          answer is scored and returned with specific feedback.
-        </p>
-      </div>
-
-      <RoundExplorer />
-
-      <Card>
-        {setupError && (
-          <div className="mb-4">
-            <Alert kind="error">{setupError}</Alert>
+    <svg
+      className={"contours " + (right ? "east" : "west")}
+      viewBox="0 0 620 490"
+      preserveAspectRatio="none"
+      fill="none"
+      aria-hidden
+    >
+      {Array.from({ length: 82 }, (_, i) => {
+        const t = i / 81;
+        const d = right
+          ? `M -20 ${28 + 345 * t} C ${133 + 50 * t} ${97 + 425 * t}, ${80 + 155 * t} ${307 - 222 * t}, ${231 + 69 * t} ${274 + 79 * t} S 421 ${445 - 77 * t}, 650 ${430 + 47 * t}`
+          : `M -20 ${140 + 284 * t} C ${136 + 19 * t} ${-33 + 563 * t}, ${121 + 20 * t} ${395 - 292 * t}, ${246 + 57 * t} ${300 + 93 * t} S 487 ${381 + 58 * t}, 640 ${435 + 64 * t}`;
+        return (
+          <path
+            key={i}
+            d={d}
+            stroke="currentColor"
+            strokeWidth=".95"
+            opacity={0.28 + 0.46 * Math.sin(t * 3.14)}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+const steps = [
+  {
+    icon: FileScan,
+    title: "Bring a real project",
+    text: "Paste your résumé or try a sample. Add a job description to find the skills you’ll need to explain.",
+  },
+  {
+    icon: MessagesSquare,
+    title: "Talk it through",
+    text: "Type or record a response. Start with behavioural questions, then explain your technical choices as the difficulty adapts.",
+  },
+  {
+    icon: Repeat2,
+    title: "Rework one answer",
+    text: "Find the weakest part of your answer, try a different approach and check whether that skill improved. Take it into the next session.",
+  },
+];
+const questions = [
+  [
+    "Can I try it without an account?",
+    "Yes. Pick a sample résumé in Practice or use your own. You can review a report and compare answers as a guest. Download the PDF before leaving if you want a copy.",
+  ],
+  [
+    "What goes into a score?",
+    "The AI evaluates four criteria per round. Behavioural answers are judged on structure, relevance, communication and confidence. Technical answers are judged on correctness, clarity, depth and completeness. Scores are practice estimates and can vary across attempts.",
+  ],
+  [
+    "Can I practise without a microphone?",
+    "Yes. You can type every answer. Recording is optional and transcription needs a configured speech service. You can edit the transcript before submitting.",
+  ],
+  [
+    "Where does my data go?",
+    "Your résumé goes to the interview server. Relevant context and answers are processed by the configured model. Transcribing sends your recording to Groq. The browser keeps a recovery snapshot during an interview. Database saving is optional where available. Revisions stay in this workspace until refresh or sign-out. You can choose to remember the skill names and scores on this device.",
+  ],
+  [
+    "Will these questions come up in my interview?",
+    "The questions are practice suggestions based on your materials. No one here knows what an employer will ask.",
+  ],
+];
+export default async function Landing({ searchParams }: { searchParams: Promise<{ reset_token?: string }> }) {
+  const { reset_token } = await searchParams;
+  if (reset_token) redirect("/reset-password?token=" + encodeURIComponent(reset_token));
+  return (
+    <div className="landing">
+      <header className="mast">
+        <Brand />
+        <nav aria-label="About ReflectAI">
+          <a href="#how">How it works</a>
+          <a href="#replay">Replay studio</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <Entry />
+      </header>
+      <section className="intro">
+        <Contours />
+        <Contours right />
+        <div className="lead">
+          <h1>
+            Know how you think.
+            <br />
+            <em>Improve how you interview.</em>
+          </h1>
+          <p>
+            Practise with an AI interviewer, uncover the gaps in your answers and see exactly what improves
+            when you try again.
+          </p>
+          <div className="hero-actions">
+            <Link href="/practice" className="action">
+              Start practising <ArrowRight size={18} />
+            </Link>
+            <a href="#replay" className="quiet-action">
+              <CirclePlay size={18} />
+              Explore a replay
+            </a>
           </div>
-        )}
-
-        <ResumePicker
-          method={resumeMethod}
-          onMethodChange={setResumeMethod}
-          text={resumeText}
-          onTextChange={setResumeText}
-          file={resumeFile}
-          onFileChange={setResumeFile}
-          label="Your resume"
-          onSample={(sampleRole) => {
-            if (ROLE_PRESETS.includes(sampleRole)) setRole(sampleRole);
-          }}
-        />
-
-        <div className="grid sm:grid-cols-2 gap-4 mt-5">
-          <label className="block">
-            <span className="block text-sm font-medium mb-1.5">Target role / industry preset (optional)</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="w-full cursor-pointer rounded-lg border border-ri-border bg-ri-surface px-3 py-2 text-sm
-                transition-colors focus:border-ri-accent focus:outline-none focus:ring-2 focus:ring-ri-accent/25"
-            >
-              {ROLE_PRESETS.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="block text-sm font-medium mb-1.5">Interview language (optional)</span>
-            <select
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className="w-full cursor-pointer rounded-lg border border-ri-border bg-ri-surface px-3 py-2 text-sm
-                transition-colors focus:border-ri-accent focus:outline-none focus:ring-2 focus:ring-ri-accent/25"
-            >
-              {LANGUAGE_PRESETS.map((l) => (
-                <option key={l} value={l}>{l}</option>
-              ))}
-            </select>
-          </label>
         </div>
-
-        {storageEnabled && (
-          <label className="flex items-start gap-2 mt-4 text-sm">
-            <input
-              type="checkbox"
-              checked={storeConsent}
-              onChange={(e) => setStoreConsent(e.target.checked)}
-              className="mt-0.5"
+      </section>
+      <Example />
+      <section id="how" className="home-section">
+        <p className="ri-eyebrow">How it works</p>
+        <h2 className="editorial">A practice loop built around you.</h2>
+        <div className="step-grid">
+          {steps.map(({ icon: Icon, title, text }) => (
+            <article key={title}>
+              <Icon size={24} strokeWidth={1.6} />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+        <div className="product-shots">
+          <figure>
+            <Image
+              src="/room.png"
+              width={1120}
+              height={810}
+              alt="Practice room with a behavioural question and recording controls"
             />
-            <span>
-              Save my resume and interview answers so I can review them later (otherwise everything
-              is discarded when this session ends)
-            </span>
-          </label>
-        )}
-
-        <div className="mt-6">
-          <PrimaryButton onClick={handleStart} disabled={setupLoading} className="w-full">
-            {setupLoading ? "Parsing resume…" : "Start interview"}
-          </PrimaryButton>
-          {/* This is the request that actually meets the cold start: it is
-              the first call a visitor makes, and the API sleeps when idle.
-              The rest of the flow explains the wait through <Thinking>,
-              which isn't rendered here -- the button carries the loading
-              state on this screen -- so the note has to be explicit. */}
-          {setupSlow && (
-            <p className="ri-enter mt-2.5 text-xs text-ri-text-mute">
-              The server sleeps when idle and is starting back up — this first request
-              can take up to a minute. Reloading restarts the wait, so it&apos;s worth
-              sitting through.
-            </p>
-          )}
+            <figcaption>Interview room · sample profile</figcaption>
+          </figure>
+          <figure>
+            <Image
+              src="/match.png"
+              width={1120}
+              height={810}
+              alt="Job match with weighted checks on an example résumé"
+            />
+            <figcaption>Job match · sample résumé and posting</figcaption>
+          </figure>
         </div>
-      </Card>
+        <div className="trust">
+          <h2 className="editorial">See the evidence behind each score.</h2>
+          <p>
+            Review your own words alongside the AI’s feedback. Job match uses weighted résumé checks. Optional
+            AI commentary stays separate. A retry leaves your original report intact.
+          </p>
+        </div>
+      </section>
+      <section id="faq" className="home-section faq">
+        <h2 className="editorial">Questions, answered.</h2>
+        <div>
+          {questions.map(([q, a]) => (
+            <details key={q}>
+              <summary>
+                {q}
+                <Plus size={18} />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <footer className="mast">
+        <Brand />
+        <Link href="/overview">Workspace</Link>
+        <Link href="/account">Account</Link>
+        <Link href="/practice" className="inline-action">
+          Start practising <ArrowRight size={16} />
+        </Link>
+      </footer>
     </div>
-  );
-}
-
-/** One line of per-answer feedback. The icon and rule are tinted so
- *  strength / weakness / improvement are separable at a glance instead of
- *  three identical paragraphs of body text. */
-function FeedbackLine({
-  Icon,
-  label,
-  tone,
-  children,
-}: {
-  Icon: LucideIcon;
-  label: string;
-  tone: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex gap-3">
-      <Icon size={15} strokeWidth={2} className="mt-0.5 shrink-0" style={{ color: tone }} aria-hidden />
-      <div className="min-w-0">
-        <dt className="text-xs font-semibold" style={{ color: tone }}>
-          {label}
-        </dt>
-        <dd className="mt-0.5 text-sm leading-relaxed text-ri-text-mute">{children}</dd>
-      </div>
-    </div>
-  );
-}
-
-export default function InterviewSessionPage() {
-  return (
-    <Suspense fallback={null}>
-      <InterviewSessionInner />
-    </Suspense>
   );
 }

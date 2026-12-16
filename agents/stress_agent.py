@@ -129,6 +129,7 @@ def generate_stress_question(
     role: Optional[str] = None,
     language: Optional[str] = None,
     asked_questions: Optional[List[str]] = None,
+    practice_context: str = "",
 ) -> dict:
     """
     Generate one rapid-fire stress-round question.
@@ -159,6 +160,8 @@ def generate_stress_question(
         skills=skills, difficulty=difficulty, question_type=question_type, role=role,
         language=language, asked_questions=asked_questions,
     )
+    if practice_context:
+        prompt = practice_context + "\n\n" + prompt
     raw_response = call_llm(prompt, purpose="question")
 
     if raw_response.startswith(LLM_ERROR_PREFIXES):
@@ -173,10 +176,9 @@ def generate_stress_question(
 
     question = _clean_question(raw_response, difficulty)
     logger.info(
-        "Stress Agent output: difficulty=%s type=%s question='%s'",
+        "Stress Agent output: difficulty=%s type=%s",
         difficulty,
         question_type,
-        question,
     )
     return {
         "question": question,

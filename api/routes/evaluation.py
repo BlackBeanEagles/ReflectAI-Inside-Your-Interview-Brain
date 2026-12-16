@@ -66,6 +66,7 @@ def evaluate_answer_endpoint(request: EvaluateRequest):
         final_score=result["final_score"],
         score_label=result.get("score_label", ""),
         feedback=feedback,
+        evidence=result.get("evidence", {}),
         error=result.get("error", False),
     )
 

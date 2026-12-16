@@ -138,7 +138,7 @@
    it. These values stay defined and maintained so a theme toggle can be
    added later by setting data-theme="dark" on <html> -- nothing else needs
    to change for that to work. */
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .interview-room {
   --ri-page-bg: #101216;
   --ri-surface: #171a20;
   --ri-surface-alt: #1c2027;
@@ -343,23 +343,7 @@ body::before {
 }
 
 body {
-  /* Three layers, painted in one declaration so there is no extra DOM and
-     nothing to keep in sync:
-       1. two soft washes anchored above the fold -- sized in px, not
-          percentages, so they stay put instead of stretching to the height
-          of whatever page they land on;
-       2. a dot grid, which is what actually reads as "surface";
-       3. the flat ground underneath.
-     All of it scrolls with the document rather than being fixed, so it
-     behaves like paper rather than a backdrop the content slides over. */
-  background-color: var(--ri-page-bg);
-  background-image:
-    radial-gradient(900px 420px at 12% -8%, var(--ri-wash), transparent 72%),
-    radial-gradient(720px 360px at 88% -4%, var(--ri-wash-2), transparent 70%),
-    radial-gradient(circle at 1px 1px, var(--ri-grid) 1px, transparent 0);
-  background-size: 100% 900px, 100% 900px, var(--ri-grid-size) var(--ri-grid-size);
-  background-repeat: no-repeat, no-repeat, repeat;
-  background-attachment: scroll;
+  background:var(--ri-page-bg);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;

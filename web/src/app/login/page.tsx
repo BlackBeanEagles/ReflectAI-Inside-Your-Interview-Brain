@@ -8,7 +8,7 @@ import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, PrimaryButton, TextField } from "@/components/ui";
 
 export default function LoginPage() {
-  usePageTitle("Log in — ReflectInterview");
+  usePageTitle("Log in — ReflectAI");
   const { login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -26,7 +26,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email.trim(), password);
-      router.push("/");
+      router.push("/overview");
     } catch (err) {
       setError(friendlyError(err));
     } finally {

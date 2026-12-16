@@ -12,7 +12,7 @@ from fpdf import FPDF
 
 logger = logging.getLogger(__name__)
 
-_ACCENT = (79, 110, 247)   # matches --ri-accent in the frontend's CSS
+_ACCENT = (79, 70, 229)   # matches --ri-accent in the frontend's CSS
 _MUTED = (100, 100, 110)
 _DARK = (26, 26, 46)
 
@@ -53,7 +53,7 @@ class _ReportPDF(FPDF):
     def header(self):
         self.set_font("Helvetica", "B", 16)
         self.set_text_color(*_DARK)
-        self.cell(self.epw, 10, "ReflectInterview - Final Report", new_x="LMARGIN", new_y="NEXT")
+        self.cell(self.epw, 10, "ReflectAI - Interview report", new_x="LMARGIN", new_y="NEXT")
         self.set_draw_color(*_ACCENT)
         self.set_line_width(0.6)
         self.line(10, 20, 200, 20)
@@ -191,6 +191,30 @@ def generate_report_pdf(report: Dict, candidate_name: str = "") -> bytes:
                 "not a validated psychological measurement."
             )
             pdf.set_text_color(*_DARK)
+
+        if report.get("transcript"):
+            pdf.add_page()
+            pdf.section_title("Replay studio  /  original attempts")
+            pdf.body_text("Scores are out of 10. Feedback is an AI estimate. "
+                          "Later practice attempts do not change this record.")
+            for i, item in enumerate(report["transcript"], 1):
+                if pdf.will_page_break(45):
+                    pdf.add_page()
+                pdf.section_title(f"Q{i}  /  {item['round'].upper()}  /  {item['final_score']:.1f}")
+                pdf.body_text(item["question"])
+                pdf.set_text_color(*_MUTED)
+                pdf.body_text(item["answer"])
+                pdf.set_text_color(*_DARK)
+                for key, score in item["scores"].items():
+                    label = key.replace("_", " ").title()
+                    evidence = item.get("evidence", {}).get(key, {})
+                    quote = evidence.get("quote")
+                    line = f"{label}  {score:.1f}"
+                    if quote and quote in item["answer"]:
+                        line += f'  /  "{quote}"  {evidence.get("reason", "")}'
+                    pdf.body_text(line)
+                for key, note in item["feedback"].items():
+                    pdf.body_text(f"{key.title()}  /  {note}")
 
         return bytes(pdf.output())
     except Exception:

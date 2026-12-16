@@ -101,7 +101,7 @@ PROFILES: Dict[str, Dict] = {
     },
     # Structured rubric block: N score lines + 3 feedback sentences.
     "evaluation": {
-        "num_predict": 260,
+        "num_predict": 480,
         "temperature": 0.2,
         "top_k": 20,
         "top_p": 0.85,
@@ -116,7 +116,7 @@ PROFILES: Dict[str, Dict] = {
     },
     # Short narrative paragraphs (cognitive coach, replay comparison).
     "coach": {
-        "num_predict": 200,
+        "num_predict": 350,
         "temperature": 0.5,
         "top_k": 40,
         "top_p": 0.9,

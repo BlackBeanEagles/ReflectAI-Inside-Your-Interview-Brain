@@ -6,7 +6,7 @@ import { ImageResponse } from "next/og";
 // every element with more than one child needs an explicit display:flex, and
 // there is no Tailwind here — inline styles only.
 
-export const alt = "ReflectInterview — practice the interview before it counts";
+export const alt = "ReflectAI — practice the interview before it counts";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

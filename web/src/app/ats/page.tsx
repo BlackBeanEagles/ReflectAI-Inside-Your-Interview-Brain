@@ -1,5 +1,7 @@
 "use client";
 
+import { useLearning } from "@/lib/learning";
+import Link from "next/link";
 import { useState } from "react";
 import * as api from "@/lib/api";
 import { friendlyError, isAbortError, useAbortSignal, usePageTitle, useResultFocus } from "@/lib/hooks";
@@ -11,8 +13,9 @@ import ScreenerView from "@/components/ScreenerView";
 import type { ATSScoreResponse } from "@/lib/types";
 
 export default function AtsScorePage() {
-  usePageTitle("ATS Score — ReflectInterview");
-  const [jobDescription, setJobDescription] = useState("");
+  const workspace = useLearning()!;
+  usePageTitle("ATS Score — ReflectAI");
+  const { jobDescription, setJobDescription } = workspace;
   const [method, setMethod] = useState<"paste" | "upload">("paste");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -54,12 +57,11 @@ export default function AtsScorePage() {
         signal,
       );
       setResult(res);
+      workspace.setMatch(res);
       setScoredText(method === "paste" ? text.trim() : null);
       // A number and a rating is the whole headline; the breakdown below
       // is for reading, not for hearing read out.
-      announce(
-        `ATS score ready: ${res.overall_score.toFixed(0)} out of 100, rated ${res.rating}.`,
-      );
+      announce(`ATS score ready: ${res.overall_score.toFixed(0)} out of 100, rated ${res.rating}.`);
     } catch (err) {
       // Superseded by a re-click while this was still in flight -- the
       // newer call already owns loading/result state, so this stale one
@@ -74,13 +76,11 @@ export default function AtsScorePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="ri-display text-3xl">ATS Score</h1>
-        <p className="ri-prose mt-2 text-ri-text-mute text-sm">
-          Check how a resume holds up against a specific job posting, the way a real ATS/resume
-          screener actually evaluates candidates — weighted categories, each fully traceable.
-          This is <b>not</b> an AI-guessed number: the same inputs always produce the same score.
-          A job description is optional — add one to also get keyword-match scoring against that
-          specific posting; without one you still get a full resume-readiness check.
+        <p className="ri-eyebrow mb-2">Preparation</p>
+        <h1 className="ri-display">Job match</h1>
+        <p className="ri-prose mt-3 text-ri-text-mute text-sm">
+          Compare your résumé with a posting or check its structure alone. Seven weighted checks give a
+          repeatable score. Employers may use different rules.
         </p>
       </div>
 
@@ -108,9 +108,7 @@ export default function AtsScorePage() {
             rows={7}
           />
         </div>
-        <label
-          className={`flex items-start gap-2 mt-4 text-sm ${hasJobDescription ? "" : "opacity-50"}`}
-        >
+        <label className={`flex items-start gap-2 mt-4 text-sm ${hasJobDescription ? "" : "opacity-50"}`}>
           <input
             type="checkbox"
             checked={wantRecruiterTake}
@@ -119,8 +117,8 @@ export default function AtsScorePage() {
             className="mt-0.5"
           />
           <span>
-            Also get a recruiter&apos;s first impression (AI-generated, ~10-20s extra — subjective,
-            not part of the score above){!hasJobDescription && " — needs a job description to compare against"}
+            Also get a recruiter&apos;s first impression (AI-generated, ~10-20s extra — subjective, not part
+            of the score above){!hasJobDescription && " — needs a job description to compare against"}
           </span>
         </label>
         <div className="mt-5">
@@ -138,41 +136,69 @@ export default function AtsScorePage() {
 
       {result && (
         <Card className="ri-enter" ref={resultRef} tabIndex={-1} aria-label="ATS score result">
-          <div className="text-center mb-5">
-            <div className="text-5xl font-extrabold" style={{ color: scoreColor(result.overall_score / 10) }}>
+          <div className="flex flex-wrap items-center gap-5 mb-6 pb-5 border-b border-ri-border">
+            <div className="editorial text-5xl">
               {result.overall_score.toFixed(0)}
+              <small className="text-xl text-ri-text-mute">/100</small>
             </div>
-            <div className="text-sm font-semibold text-ri-text-mute uppercase tracking-wide mt-1">
-              Overall ATS Score — {result.rating}
+            <div>
+              <p className="ri-eyebrow">Résumé match · weighted checks</p>
+              <h2 className="ri-title text-xl mt-1">{result.rating}</h2>
             </div>
+            {result.has_job_description && (
+              <div className="ml-auto text-right text-sm">
+                <p className="font-medium text-ri-good-fg">{result.matched_keywords.length} terms found</p>
+                <p className="text-ri-text-mute">{result.missing_keywords.length} to review</p>
+              </div>
+            )}
           </div>
-
           {!result.has_job_description && (
             <div className="mb-5">
               <Alert kind="info">
-                This is a general resume-readiness check. Add a job description above and check
-                again to also score keyword match against that specific posting (worth up to 40%
-                of a full score) and get a recruiter&apos;s first read.
+                This is a general resume-readiness check. Add a job description above and check again to also
+                score keyword match against that specific posting (worth up to 40% of a full score) and get a
+                recruiter&apos;s first read.
               </Alert>
             </div>
           )}
 
-          <h3 className="font-bold text-sm mb-2">Category breakdown</h3>
-          <div className="space-y-2 mb-5">
+          <h3 className="ri-title mb-4">Category breakdown</h3>
+          <div className="space-y-3 mb-5">
             {result.categories.map((cat) => (
               <div key={cat.key} className="flex items-center gap-3 text-sm">
-                <span className="w-28 sm:w-48 shrink-0">{cat.label} ({cat.weight}%)</span>
+                <span className="w-28 sm:w-56 shrink-0">
+                  {cat.label} ({cat.weight}%)
+                </span>
                 <div className="flex-1 h-2.5 rounded-full bg-ri-track overflow-hidden">
                   <div
                     className="h-full rounded-full"
-                    style={{ width: `${cat.score}%`, background: scoreColor(cat.score / 10) }}
+                    style={{
+                      width: `${cat.score}%`,
+                      background: cat.score >= 80 ? "var(--ri-good-line)" : "var(--ri-accent)",
+                    }}
                   />
                 </div>
                 <span className="w-8 text-right font-semibold">{cat.score.toFixed(0)}</span>
               </div>
             ))}
           </div>
-          <p className="text-xs text-ri-text-mute mb-4">{result.methodology}</p>
+          <details className="mb-5 text-sm">
+            <summary className="font-medium text-ri-accent">How scoring works</summary>
+            <p className="hint mt-2">{result.methodology}</p>
+            {result.categories
+              .filter((cat) => cat.checks?.length)
+              .map((cat) => (
+                <div key={cat.key} className="mt-3">
+                  <b>{cat.label}</b>
+                  {cat.checks.map((c, i) => (
+                    <p key={i} className="hint">
+                      {c.passed ? "Pass" : "Review"} · {c.name} · {c.detail}
+                    </p>
+                  ))}
+                </div>
+              ))}
+          </details>
+          {result.has_job_description && <ProjectEvidence result={result} />}
 
           {result.recruiter_take && (
             <div className="mb-6">
@@ -189,16 +215,24 @@ export default function AtsScorePage() {
             </div>
           )}
 
-          <h3 className="font-bold text-sm mb-2">Section ranking (0-10)</h3>
-          <div className="flex gap-3 flex-wrap mb-5">
-            {result.section_ranking.map((sec) => (
-              <div key={sec.section} className="flex-1 min-w-[100px] bg-ri-surface-alt border border-ri-border rounded-xl p-3 text-center">
-                <div className="text-xl font-bold" style={{ color: scoreColor(sec.score) }}>{sec.score.toFixed(1)}</div>
-                <div className="text-xs text-ri-text-mute font-semibold uppercase tracking-wide mt-1">{sec.section}</div>
-              </div>
-            ))}
-          </div>
-
+          <details className="mb-5 text-sm">
+            <summary className="font-medium mb-3">Section ratings · out of 10</summary>
+            <div className="flex gap-3 flex-wrap mb-5">
+              {result.section_ranking.map((sec) => (
+                <div
+                  key={sec.section}
+                  className="flex-1 min-w-[100px] bg-ri-surface-alt border border-ri-border rounded-xl p-3 text-center"
+                >
+                  <div className="text-xl font-bold" style={{ color: scoreColor(sec.score) }}>
+                    {sec.score.toFixed(1)}
+                  </div>
+                  <div className="text-xs text-ri-text-mute font-semibold uppercase tracking-wide mt-1">
+                    {sec.section}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
           {/* Keyword match, shown on the document instead of as a list of
               percentage bars -- see ScreenerView. Those bars also carried a
               dead {kw.matched ? "" : ""} left from removed emoji, which put
@@ -216,10 +250,9 @@ export default function AtsScorePage() {
 
           {result.improvement_plan.length > 0 && (
             <div>
-              <h3 className="font-bold text-sm mb-1">Resume ROI — ranked by expected score gain</h3>
+              <h3 className="font-bold text-sm mb-1">What to improve first</h3>
               <p className="text-xs text-ri-text-mute mb-3">
-                Each estimated gain is computed exactly from that keyword&apos;s or check&apos;s share of its
-                category&apos;s weight — not a separate guess. Fix the top of this list first.
+                Estimated gains use the weight of each check. Add details only when you can support them.
               </p>
               <ul className="space-y-2">
                 {result.improvement_plan.map((item, i) => {
@@ -231,16 +264,82 @@ export default function AtsScorePage() {
                         : "bg-ri-good-bg border-ri-good-line";
                   return (
                     <li key={i} className={`text-sm px-3 py-2 rounded-lg border ${style}`}>
-                      <b>+{item.estimated_gain.toFixed(1)} pts [{item.category}]</b> — {item.action}
-                      <div className="text-xs opacity-80 mt-0.5">{item.reason} · Effort: {item.effort}</div>
+                      <b>
+                        +{item.estimated_gain.toFixed(1)} pts [{item.category}]
+                      </b>{" "}
+                      — {item.action}
+                      <div className="text-xs opacity-80 mt-0.5">
+                        {item.reason} · Effort: {item.effort}
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             </div>
           )}
+          <div className="mt-6 space-y-3 border-t border-ri-border pt-5">
+            <h3 className="ri-title">From résumé to interview</h3>
+            {result.matched_keywords.slice(0, 3).map((k) => (
+              <p key={k.keyword} className="text-sm">
+                Where did you use <strong>{k.label || k.keyword}</strong>, and how did you decide it was the
+                right choice?
+              </p>
+            ))}
+            {result.missing_keywords.length > 0 && (
+              <p className="hint">
+                Check your experience with{" "}
+                {result.missing_keywords
+                  .slice(0, 3)
+                  .map((k) => k.label || k.keyword)
+                  .join(", ")}
+                . A missing term may reflect different wording. Only add skills you can support.
+              </p>
+            )}
+            <Link href="/predict" className="inline-action">
+              Prepare questions for this role →
+            </Link>
+          </div>
         </Card>
       )}
     </div>
+  );
+}
+
+function ProjectEvidence({ result }: { result: ATSScoreResponse }) {
+  const evidence = (result.projects ?? [])
+    .map((project) => ({
+      project,
+      terms: result.matched_keywords.filter((k) =>
+        k.found_as?.some(
+          (term) =>
+            term.length > 1 &&
+            (" " + project.toLowerCase().replace(/[^a-z0-9+#]+/g, " ") + " ").includes(
+              " " + term.toLowerCase().replace(/[^a-z0-9+#]+/g, " ") + " ",
+            ),
+        ),
+      ),
+    }))
+    .filter((x) => x.terms.length > 0);
+  if (!evidence.length) return null;
+  return (
+    <section className="coaching mb-5 space-y-3">
+      <h3 className="ri-eyebrow">Project evidence · terms in your résumé</h3>
+      {evidence.map(({ project, terms }, i) => (
+        <div key={i} className="space-y-2">
+          <p className="text-sm">{project}</p>
+          <div className="flex flex-wrap gap-2">
+            {terms.map((t) => (
+              <span className="bg-ri-surface px-2 py-1 rounded text-xs" key={t.keyword}>
+                {t.label || t.keyword}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="hint">
+        Practise one decision from this project. What did you own, what alternative did you weigh and what
+        happened?
+      </p>
+    </section>
   );
 }

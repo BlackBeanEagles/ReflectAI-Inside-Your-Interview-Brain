@@ -7,7 +7,7 @@ import { NAV_ITEMS } from "@/lib/nav-items";
 // renamed, which is the case where a dead end is least forgivable because
 // there is no browser address bar to recover from.
 
-export const metadata = { title: "Page not found — ReflectInterview" };
+export const metadata = { title: "Page not found — ReflectAI" };
 
 export default function NotFound() {
   return (
