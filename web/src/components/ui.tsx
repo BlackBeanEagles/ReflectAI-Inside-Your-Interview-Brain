@@ -120,10 +120,7 @@ export function ScorePanel({
 export function RoundBadge({ round }: { round: string }) {
   const accent = ROUND_ACCENT[round] || ROUND_ACCENT.hr;
   return (
-    <span
-      className="inline-flex items-center gap-2 text-xs font-semibold"
-      style={{ color: accent }}
-    >
+    <span className="inline-flex items-center gap-2 text-xs font-semibold" style={{ color: accent }}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
       {ROUND_LABEL[round] || round}
     </span>
@@ -159,7 +156,7 @@ export function Card({
       ref={ref}
       tabIndex={tabIndex}
       aria-label={ariaLabel}
-      className={`rounded-ri-card border border-ri-border bg-ri-surface shadow-[var(--ri-shadow)] ${
+      className={`studio-card rounded-ri-card border border-ri-border bg-ri-surface shadow-[var(--ri-shadow)] ${
         flush ? "" : "p-5"
       } ${className}`}
     >
@@ -312,13 +309,7 @@ const ALERT_STYLES: Record<string, string> = {
   info: "border-ri-info-line/30 bg-ri-info-bg text-ri-info-fg",
 };
 
-export function Alert({
-  kind,
-  children,
-}: {
-  kind: "error" | "success" | "info";
-  children: React.ReactNode;
-}) {
+export function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: React.ReactNode }) {
   // Errors interrupt (role="alert", implicit aria-live="assertive") since a
   // screen reader user submitting a form needs to hear about a failure
   // immediately, the same way a sighted user sees it appear instantly.
@@ -374,9 +365,8 @@ export function Thinking({ label = "Considering your answer" }: { label?: string
       </div>
       {slow && (
         <p className="ri-enter mt-2 text-xs">
-          The server sleeps when idle and is starting back up — this first request
-          can take up to a minute. Reloading restarts the wait, so it&apos;s worth
-          sitting through.
+          The server sleeps when idle and is starting back up — this first request can take up to a minute.
+          Reloading restarts the wait, so it&apos;s worth sitting through.
         </p>
       )}
     </div>
@@ -386,7 +376,11 @@ export function Thinking({ label = "Considering your answer" }: { label?: string
 /** Indeterminate bar for "something is happening, duration unknown". */
 export function ProgressTrack() {
   return (
-    <div className="h-0.5 w-full overflow-hidden rounded-full bg-ri-track" role="progressbar" aria-label="Loading">
+    <div
+      className="h-0.5 w-full overflow-hidden rounded-full bg-ri-track"
+      role="progressbar"
+      aria-label="Loading"
+    >
       <div className="ri-indeterminate h-full w-1/4 rounded-full bg-ri-accent" />
     </div>
   );
@@ -394,15 +388,7 @@ export function ProgressTrack() {
 
 /** Determinate progress through the interview, tinted by the current round
  *  so the bar itself carries the escalation. */
-export function RoundProgress({
-  current,
-  total,
-  round,
-}: {
-  current: number;
-  total: number;
-  round: string;
-}) {
+export function RoundProgress({ current, total, round }: { current: number; total: number; round: string }) {
   const pct = Math.max(0, Math.min(100, (current / total) * 100));
   return (
     <div

@@ -4,7 +4,9 @@ import { focusItem, goal, label } from "@/lib/rubric";
 import type { ReportResponse } from "@/lib/types";
 import RoundPath from "./RoundPath";
 import Transcript from "./Transcript";
-import { ScorePanel } from "./ui";
+import { ReadinessRing } from "./Studio";
+import { SkillBars } from "./PracticeSignals";
+import { Layers, ChartNoAxesCombined } from "lucide-react";
 
 const COMPARISON_LABELS: Record<string, string> = {
   overall_score: "Overall",
@@ -53,17 +55,20 @@ export default function ReportView({
   const allWeaknesses = mergeUnique(report.weaknesses, report.weakness_patterns);
 
   return (
-    <div className="space-y-6">
+    <div className="session-report space-y-6">
       {/* ── How the interview went ──
           The overall score, then the route the session took. Four equal
           panels used to sit here, which presented a conditional round as
           if it were a parallel one -- and drew an unreached stress round
           as an empty ring, i.e. as a missing or failed result. */}
-      <section>
-        <p className="ri-eyebrow mb-3">How the interview went</p>
+      <section className="report-brief">
+        <p className="ri-eyebrow">Interview performance</p>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
           <div className="sm:w-36 sm:shrink-0">
-            <ScorePanel label="Overall" score={report.overall_score} />
+            <ReadinessRing
+              title="Overall performance"
+              score={report.total_questions ? report.overall_score : null}
+            />
           </div>
           <div className="min-w-0 flex-1">
             <RoundPath hr={report.hr_score} technical={report.technical_score} stress={report.stress_score} />
@@ -76,9 +81,22 @@ export default function ReportView({
         </p>
       </section>
 
+      {items.some((item) => Object.keys(item.scores).length > 0) && (
+        <section className="space-y-4">
+          <h3 className="signal-title">
+            <ChartNoAxesCombined />
+            Scoring dimensions
+          </h3>
+          <p className="hint">Average of the original answers assessed on each criterion, out of ten.</p>
+          <SkillBars items={items} />
+        </section>
+      )}
       {items.length > 0 && (
         <section id="studio" className="space-y-4">
-          <h2 className="editorial text-3xl">Replay studio</h2>
+          <h2 className="editorial flex items-center gap-3 text-2xl">
+            <Layers className="text-ri-accent" />
+            Replay studio
+          </h2>
           {target && focus && (
             <div className="coaching">
               <p className="ri-eyebrow">
@@ -213,7 +231,7 @@ export default function ReportView({
         report.behavior_summary ||
         report.behavior_tags.length > 0) && (
         <section>
-          <h3 className="ri-eyebrow mb-3">Behavioural analysis</h3>
+          <h3 className="ri-eyebrow mb-3">Behavioural analysis · estimated patterns</h3>
           {report.behavior_tags.length > 0 && (
             <div className="flex gap-2 flex-wrap mb-3">
               {report.behavior_tags.map((t, i) => (
@@ -252,7 +270,7 @@ export default function ReportView({
       {/* ── Cognitive profile ── */}
       {cog && (
         <section>
-          <h3 className="ri-eyebrow mb-3">Cognitive profile</h3>
+          <h3 className="ri-eyebrow mb-3">Cognitive profile · heuristic</h3>
           <p className="hint mb-3">
             These are tentative patterns in this session. Timing includes time spent reading or typing. Treat
             them as prompts for reflection.

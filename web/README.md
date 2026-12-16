@@ -45,6 +45,11 @@ Run npm run check:lock, npx next typegen, npx tsc --noEmit, npx eslint src --max
    regex like `^https://.*\.vercel\.app$`) to `ALLOWED_ORIGINS` /
    `ALLOWED_ORIGIN_REGEX` on the Render backend.
 
-## Design and state
+## Midnight Intelligence Studio
 
-globals.css and studio.css define the shared tokens, navigation, typography, room and comparison components. landing.css scopes the public presentation. Local Inter and Source Serif 4 files include their licences. Screenshots use a sample profile. LearningProvider isolates guest and account state. Retry uses the original round and verified transcript fragments. A missing criterion is never treated as evidence of improvement. No revision changes an original score. Old reports without a transcript retain their summary.
+The workspace defaults to midnight and remembers the optional light preference. The public introduction and interview room stay dark. The global tokens and utilities are in globals.css, the workspace layout in studio.css and shared midnight surfaces and motion in midnight.css. The public composition uses landing.css. Inter is served locally.
+
+- Studio.tsx provides the shared aurora, limited particle canvas, spotlight, viewport reveals and score ring. The neural illustration is decorative. Its labels open rubric tips. Respect reduced motion and the hero pause control.
+- PracticeSignals reads actual reports, the latest match and the parsed profile. The readiness panel uses the latest original average. It has no hiring prediction. No report means no dial. Multiple sessions enable the trend.
+- AIOrb reads the current practice state. The waveform uses the active MediaRecorder stream with Web Audio. Failure to open the analyser leaves text and recording controls usable. Transcription still requires the configured backend provider.
+- LearningProvider isolates guest and account state. Retry keeps the original round and shows matched excerpts. New words and criterion changes have separate explanations. ProductTour contains labelled screenshots from a local run using the sample profile.

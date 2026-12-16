@@ -10,10 +10,13 @@ import {
   History,
   Target,
 } from "lucide-react";
+import { PracticeSignals } from "@/components/PracticeSignals";
+import { AuroraBackground, SpotlightCard } from "@/components/Studio";
+import { AIOrb } from "@/components/AIOrb";
 import { useAuth } from "@/lib/auth-context";
 import { useLearning } from "@/lib/learning";
 import { usePageTitle } from "@/lib/hooks";
-import { practiceStats, label, goal, signed } from "@/lib/rubric";
+import { label, goal, signed } from "@/lib/rubric";
 import { Alert, Card, Spinner } from "@/components/ui";
 import ReportView from "@/components/ReportView";
 import Retry, { Comparison } from "@/components/Retry";
@@ -23,7 +26,6 @@ export default function Overview() {
   const { user, loading } = useAuth();
   const w = useLearning()!;
   const { reports, latest, focus, next, revision, profile, match } = w;
-  const stats = practiceStats(reports.flatMap((r) => r.report.transcript ?? []));
   const previous = reports[1]?.report.overall_score;
   const first = user?.name?.trim().split(/\s+/)[0];
   const focusIndex = latest?.report.transcript?.indexOf(focus!) ?? -1;
@@ -41,40 +43,47 @@ export default function Overview() {
       {w.unavailable && (
         <Alert kind="error">Saved history is unavailable. You can still practise here.</Alert>
       )}
-      <section className="coaching space-y-4">
-        <p className="ri-eyebrow flex items-center gap-2">
-          <Target size={16} />
-          {next ? "Your practice goal" : "First session"}
-        </p>
-        <h2 className="editorial text-3xl">
-          {next ? "Practise " + label(next.key).toLowerCase() : "Start with a story you know."}
-        </h2>
-        {next ? (
-          <>
-            <p>{next.tip}</p>
-            <p className="hint">
-              The target comes from a low rubric score in your practice. The next interviewer will use this
-              focus unless you turn it off.
-            </p>
-          </>
-        ) : (
-          <p className="max-w-xl text-sm leading-relaxed">
-            Choose a project, describe a decision you made and explain the outcome. Your first report will
-            show which part of your answer to work on.
+      <SpotlightCard className="goal-banner glow-frame">
+        <AuroraBackground />
+        <div className="space-y-4">
+          <p className="ri-eyebrow flex items-center gap-2">
+            <Target size={16} />
+            {next ? "Your practice goal" : "First session"}
           </p>
-        )}
-        <div className="flex gap-3 flex-wrap">
-          <Link href="/practice" className="action">
-            {next ? "Practise this skill" : "Start practising"}
-            <ArrowRight size={16} />
-          </Link>
-          {!latest && (
-            <Link href="/resume" className="quiet-action">
-              Review my résumé
-            </Link>
+          <h2 className="editorial text-3xl">
+            {next ? "Practise " + label(next.key).toLowerCase() : "Start with a story you know."}
+          </h2>
+          {next ? (
+            <>
+              <p>{next.tip}</p>
+              <p className="hint">
+                The target comes from a low rubric score in your practice. The next interviewer will use this
+                focus unless you turn it off.
+              </p>
+            </>
+          ) : (
+            <p className="max-w-xl text-sm leading-relaxed">
+              Choose a project, describe a decision you made and explain the outcome. Your first report will
+              show which part of your answer to work on.
+            </p>
           )}
+          <div className="flex gap-3 flex-wrap">
+            <Link href="/practice" className="action">
+              {next ? "Practise this skill" : "Start practising"}
+              <ArrowRight size={16} />
+            </Link>
+            {!latest && (
+              <Link href="/resume" className="quiet-action">
+                Review my résumé
+              </Link>
+            )}
+          </div>
         </div>
-      </section>
+        <div className="goal-symbol">
+          <AIOrb state="idle" />
+        </div>
+      </SpotlightCard>
+      <PracticeSignals reports={reports} profile={profile} match={match} />
       {w.memory && (
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <p className="hint">
@@ -135,26 +144,28 @@ export default function Overview() {
         </details>
       )}
       {latest && (
-        <Card>
-          <div className="flex items-center gap-4 flex-wrap justify-between">
-            <div>
-              <p className="ri-eyebrow">Latest interview</p>
-              <h2 className="editorial text-3xl my-2">{latest.report.overall_score.toFixed(1)} / 10</h2>
-              <p className="hint">
-                {latest.report.total_questions} evaluated · average of original answers{" "}
-                {previous != null &&
-                  " · " + signed(latest.report.overall_score - previous) + " vs previous session"}
-              </p>
+        <div id="latest">
+          <Card>
+            <div className="flex items-center gap-4 flex-wrap justify-between">
+              <div>
+                <p className="ri-eyebrow">Latest interview</p>
+                <h2 className="editorial text-3xl my-2">{latest.report.overall_score.toFixed(1)} / 10</h2>
+                <p className="hint">
+                  {latest.report.total_questions} evaluated · average of original answers{" "}
+                  {previous != null &&
+                    " · " + signed(latest.report.overall_score - previous) + " vs previous session"}
+                </p>
+              </div>
+              <Link href="/history" className="inline-action">
+                All reports <History size={16} />
+              </Link>
             </div>
-            <Link href="/history" className="inline-action">
-              All reports <History size={16} />
-            </Link>
-          </div>
-          <details className="mt-4">
-            <summary className="text-sm font-medium mb-3">Read the interview report</summary>
-            <ReportView report={latest.report} sessionId={latest.session_id} />
-          </details>
-        </Card>
+            <details className="mt-4">
+              <summary className="text-sm font-medium mb-3">Read the interview report</summary>
+              <ReportView report={latest.report} sessionId={latest.session_id} />
+            </details>
+          </Card>
+        </div>
       )}
       {focus && latest && !revision && (
         <Card>
@@ -167,31 +178,6 @@ export default function Overview() {
             language={latest.report.language ?? undefined}
             id={latest.session_id + "-" + focusIndex}
           />
-        </Card>
-      )}
-      {stats.length > 0 && (
-        <Card>
-          <h2 className="ri-title mb-2">
-            Skills across {reports.length} {reports.length === 1 ? "interview" : "interviews"}
-          </h2>
-          <p className="hint mb-4">Average by criterion for available transcripts. Revisions are excluded.</p>
-          {stats.map((s) => (
-            <div
-              key={s.key}
-              className="grid grid-cols-[minmax(100px,1fr)_1fr_auto] items-center gap-4 py-2 text-sm"
-            >
-              <div>
-                {label(s.key)}
-                <p className="hint">
-                  {s.count} {s.count === 1 ? "answer" : "answers"}
-                </p>
-              </div>
-              <div className="bg-ri-track rounded-sm h-2">
-                <div className="bg-ri-accent rounded-sm h-full" style={{ width: s.mean * 10 + "%" }} />
-              </div>
-              <b>{s.mean.toFixed(1)}/10</b>
-            </div>
-          ))}
         </Card>
       )}
       <section>

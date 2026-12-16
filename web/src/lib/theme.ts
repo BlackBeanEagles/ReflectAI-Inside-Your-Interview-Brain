@@ -9,10 +9,6 @@
 // useSyncExternalStore on top, which is what React offers for exactly this
 // shape of shared, non-prop state.
 //
-// Dark is opt-in via a data-theme attribute and deliberately does NOT
-// follow prefers-color-scheme: the app used to inherit the OS setting and
-// handed people a dark interview room they never asked for.
-
 import { useSyncExternalStore } from "react";
 
 import { writeString } from "./safe-storage";
@@ -21,20 +17,11 @@ export type Theme = "light" | "dark";
 
 const THEME_KEY = "reflectinterview_theme";
 
-// Seeded from the DOM at module load rather than defaulting to "light".
-// The inline <head> script has already applied the stored choice by the
-// time this module evaluates on the client, so reading the attribute is
-// both correct and cheaper than a second localStorage round-trip -- and
-// it means the very first client render of the header shows the right
-// icon. Starting at "light" and correcting in an effect made a dark-theme
-// user briefly see a moon labelled "Switch to dark theme" while already
-// in dark. On the server document is undefined and "light" is right,
-// since that is also what getServerSnapshot reports for hydration.
+// The server defaults to midnight. An explicit light preference takes effect before hydration.
 let current: Theme =
-  typeof document !== "undefined" &&
-  document.documentElement.getAttribute("data-theme") === "dark"
-    ? "dark"
-    : "light";
+  typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light"
+    ? "light"
+    : "dark";
 
 const listeners = new Set<() => void>();
 
@@ -47,10 +34,8 @@ function getSnapshot(): Theme {
   return current;
 }
 
-// The server renders the light default. It cannot know the stored choice,
-// and guessing would produce a hydration mismatch on every dark load.
 function getServerSnapshot(): Theme {
-  return "light";
+  return "dark";
 }
 
 export function setTheme(theme: Theme): void {

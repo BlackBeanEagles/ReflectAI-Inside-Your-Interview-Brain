@@ -12,22 +12,25 @@ function EvidenceNotes({ evidence, answer }: { evidence?: Evidence; answer: stri
   const rows = Object.entries(evidence ?? {}).filter(([, e]) => e.quote && answer.includes(e.quote));
   if (!rows.length) return null;
   return (
-    <div className="space-y-2">
+    <div className="evidence-grid">
       <h4 className="ri-eyebrow">Your words · AI interpretation</h4>
       {rows.map(([key, e]) => (
-        <p key={key} className="text-sm border-l-2 border-ri-accent pl-3">
-          <b>{label(key)}</b> · “{e.quote}” <span className="text-ri-text-mute">{e.reason}</span>
-        </p>
+        <div key={key} className="evidence-note">
+          <strong>{label(key)}</strong>
+          <blockquote>“{e.quote}”</blockquote>
+          <p>{e.reason}</p>
+        </div>
       ))}
     </div>
   );
 }
 function Changed({ before, after }: { before: string; after: string }) {
-  const words = new Set(before.toLowerCase().split(/\s+/));
+  const normalize = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const words = new Set(before.split(/\s+/).map(normalize));
   return (
     <>
       {after.split(/(\s+)/).map((word, i) =>
-        word.trim() && !words.has(word.toLowerCase()) ? (
+        normalize(word) && !words.has(normalize(word)) ? (
           <mark key={i} className="evidence">
             {word}
           </mark>
@@ -45,7 +48,7 @@ export function Comparison({ revision: r }: { revision: Revision }) {
   const hit = g && value != null && value >= g.target;
   const movement = g && value != null ? value - g.score : null;
   return (
-    <div className="space-y-4 text-sm" role="status">
+    <div className="revision-result ri-enter space-y-4 text-sm" role="status">
       <div className="answer-pair">
         <div>
           <p className="ri-eyebrow mb-2">First attempt · {it.final_score.toFixed(1)}/10</p>
@@ -57,10 +60,11 @@ export function Comparison({ revision: r }: { revision: Revision }) {
         </div>
       </div>
       <p className="hint">
-        Highlighted words are new to your revision. The original interview score stays unchanged.
+        Highlights show new wording only. Use the rubric to judge progress. Your original scores stay
+        unchanged.
       </p>
       {g && movement != null && (
-        <p className="font-semibold">
+        <p className="goal-change" data-change={Math.sign(movement)}>
           {label(g.key)} {signed(movement)} ·{" "}
           {hit
             ? "Goal reached"
@@ -72,7 +76,10 @@ export function Comparison({ revision: r }: { revision: Revision }) {
         </p>
       )}
       <EvidenceNotes evidence={result.new_evidence} answer={answer} />
-      <p>{result.learning_insight}</p>
+      <div className="coach-explanation">
+        <h4 className="ri-eyebrow mb-2">AI coaching</h4>
+        <p>{result.learning_insight}</p>
+      </div>
       {result.new_feedback && (
         <div className="space-y-1">
           <p>
@@ -149,6 +156,9 @@ export default function Retry({
       )}
       {Object.keys(item.scores).length > 0 && (
         <table className="replay-table">
+          {previous && (
+            <caption className="text-left hint mb-2">First attempt in violet · Revision in cyan</caption>
+          )}
           <thead>
             <tr>
               <th scope="col">Rubric · out of 10</th>
@@ -169,12 +179,22 @@ export default function Retry({
                   <th scope="row">
                     {label(k)}
                     <small>{guidance[k]}</small>
+                    <div className="meter mt-2">
+                      <i style={{ width: v * 10 + "%" }} />
+                    </div>
+                    {after != null && (
+                      <div className="meter meter-after">
+                        <i style={{ width: after * 10 + "%" }} />
+                      </div>
+                    )}
                   </th>
                   <td>{v.toFixed(1)}</td>
                   {previous && (
                     <>
                       <td>{after?.toFixed(1) ?? "—"}</td>
-                      <td>{after == null ? "—" : signed(after - v)}</td>
+                      <td data-change={after == null ? undefined : Math.sign(after - v)}>
+                        {after == null ? "—" : signed(after - v)}
+                      </td>
                     </>
                   )}
                 </tr>

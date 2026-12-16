@@ -81,30 +81,34 @@ export default function PredictedQuestionsPage() {
             <Alert kind="error">{error}</Alert>
           </div>
         )}
-        <div className="space-y-4">
-          <TextField
-            label="Target role (optional)"
-            value={role}
-            onChange={setRole}
-            placeholder="e.g. Backend Engineer, Data Analyst, DevOps Engineer"
-          />
-          <TextArea
-            label="Job description (optional)"
-            value={jobDescription}
-            onChange={setJobDescription}
-            placeholder="Paste a job posting to bias questions toward what this specific role needs."
-            rows={4}
-          />
-          <ResumePicker
-            method={method}
-            onMethodChange={setMethod}
-            text={text}
-            onTextChange={setText}
-            file={file}
-            onFileChange={setFile}
-            label="Resume"
-            optional
-          />
+        <div className="prep-grid">
+          <div className="space-y-4">
+            <TextField
+              label="Target role (optional)"
+              value={role}
+              onChange={setRole}
+              placeholder="e.g. Backend Engineer, Data Analyst, DevOps Engineer"
+            />
+            <TextArea
+              label="Job description (optional)"
+              value={jobDescription}
+              onChange={setJobDescription}
+              placeholder="Paste a job posting to bias questions toward what this specific role needs."
+              rows={4}
+            />
+          </div>
+          <div>
+            <ResumePicker
+              method={method}
+              onMethodChange={setMethod}
+              text={text}
+              onTextChange={setText}
+              file={file}
+              onFileChange={setFile}
+              label="Resume"
+              optional
+            />
+          </div>
           <label className="block">
             <span className="block text-sm font-medium mb-1.5">How many questions? ({count})</span>
             <input

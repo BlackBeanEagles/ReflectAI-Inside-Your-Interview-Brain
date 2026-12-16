@@ -30,21 +30,18 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           padding: "1.5rem",
-          background: "#faf9f6",
-          color: "#1c1a17",
-          fontFamily:
-            "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+          background: "#080b16",
+          color: "#f1f3fa",
+          fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         }}
       >
         <div style={{ maxWidth: "26rem" }}>
-          <h1 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0 }}>
-            ReflectAI failed to load
-          </h1>
-          <p style={{ marginTop: "0.75rem", fontSize: "0.875rem", color: "#6a645a", lineHeight: 1.6 }}>
+          <h1 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0 }}>ReflectAI failed to load</h1>
+          <p style={{ marginTop: "0.75rem", fontSize: "0.875rem", color: "#a4acc0", lineHeight: 1.6 }}>
             Something went wrong before the app could start. Reloading usually fixes it.
           </p>
           {error.digest && (
-            <p style={{ marginTop: "0.75rem", fontSize: "0.75rem", color: "#6a645a" }}>
+            <p style={{ marginTop: "0.75rem", fontSize: "0.75rem", color: "#a4acc0" }}>
               Reference: {error.digest}
             </p>
           )}

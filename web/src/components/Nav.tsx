@@ -39,7 +39,13 @@ function StatusDot() {
       aria-label={text}
       title={text}
       className="h-1.5 w-1.5 shrink-0 rounded-full"
-      style={{ background: ok ? "var(--ri-good-line)" : "var(--ri-stress)" }}
+      style={{
+        background: ok
+          ? "var(--ri-good-line)"
+          : health?.api === "ok"
+            ? "var(--ri-warn-line)"
+            : "var(--ri-stress)",
+      }}
     />
   );
 }

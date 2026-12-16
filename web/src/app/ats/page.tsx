@@ -2,6 +2,8 @@
 
 import { useLearning } from "@/lib/learning";
 import Link from "next/link";
+import { ReadinessRing } from "@/components/Studio";
+import { FileText, ScanSearch } from "lucide-react";
 import { useState } from "react";
 import * as api from "@/lib/api";
 import { friendlyError, isAbortError, useAbortSignal, usePageTitle, useResultFocus } from "@/lib/hooks";
@@ -84,223 +86,236 @@ export default function AtsScorePage() {
         </p>
       </div>
 
-      <Card>
-        {error && (
-          <div className="mb-4">
-            <Alert kind="error">{error}</Alert>
+      <div className="document-layout ats-layout">
+        <Card>
+          <h2 className="signal-title mb-5">
+            <FileText />
+            Application materials
+          </h2>
+          {error && (
+            <div className="mb-4">
+              <Alert kind="error">{error}</Alert>
+            </div>
+          )}
+          <ResumePicker
+            method={method}
+            onMethodChange={setMethod}
+            text={text}
+            onTextChange={setText}
+            file={file}
+            onFileChange={setFile}
+            label="Your resume"
+          />
+          <div className="mt-5">
+            <TextArea
+              label="Job description (optional)"
+              value={jobDescription}
+              onChange={setJobDescription}
+              placeholder="Paste a job posting to also score keyword match against it — the more complete it is, the more accurate the match. Leave blank for a general resume-readiness check."
+              rows={7}
+            />
+          </div>
+          <label className={`flex items-start gap-2 mt-4 text-sm ${hasJobDescription ? "" : "opacity-50"}`}>
+            <input
+              type="checkbox"
+              checked={wantRecruiterTake}
+              disabled={!hasJobDescription}
+              onChange={(e) => setWantRecruiterTake(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Also get a recruiter&apos;s first impression (AI-generated, ~10-20s extra — subjective, not part
+              of the score above){!hasJobDescription && " — needs a job description to compare against"}
+            </span>
+          </label>
+          <div className="mt-5">
+            <PrimaryButton onClick={handleCheck} disabled={loading} className="w-full">
+              {loading
+                ? wantRecruiterTake && hasJobDescription
+                  ? "Scoring resume + asking for a recruiter's first read…"
+                  : hasJobDescription
+                    ? "Scoring resume against job description…"
+                    : "Scoring resume…"
+                : "Check ATS Score"}
+            </PrimaryButton>
+          </div>
+        </Card>
+
+        {!result && (
+          <div className="document-wait glass">
+            <ScanSearch size={36} strokeWidth={1.4} />
+            <h2 className="ri-title">{loading ? "Checking your résumé…" : "Your match report"}</h2>
+            <p className="hint">
+              Compare the wording of your résumé with a job description. Review the checks behind each score
+              and find projects to discuss.
+            </p>
           </div>
         )}
-        <ResumePicker
-          method={method}
-          onMethodChange={setMethod}
-          text={text}
-          onTextChange={setText}
-          file={file}
-          onFileChange={setFile}
-          label="Your resume"
-        />
-        <div className="mt-5">
-          <TextArea
-            label="Job description (optional)"
-            value={jobDescription}
-            onChange={setJobDescription}
-            placeholder="Paste a job posting to also score keyword match against it — the more complete it is, the more accurate the match. Leave blank for a general resume-readiness check."
-            rows={7}
-          />
-        </div>
-        <label className={`flex items-start gap-2 mt-4 text-sm ${hasJobDescription ? "" : "opacity-50"}`}>
-          <input
-            type="checkbox"
-            checked={wantRecruiterTake}
-            disabled={!hasJobDescription}
-            onChange={(e) => setWantRecruiterTake(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span>
-            Also get a recruiter&apos;s first impression (AI-generated, ~10-20s extra — subjective, not part
-            of the score above){!hasJobDescription && " — needs a job description to compare against"}
-          </span>
-        </label>
-        <div className="mt-5">
-          <PrimaryButton onClick={handleCheck} disabled={loading} className="w-full">
-            {loading
-              ? wantRecruiterTake && hasJobDescription
-                ? "Scoring resume + asking for a recruiter's first read…"
-                : hasJobDescription
-                  ? "Scoring resume against job description…"
-                  : "Scoring resume…"
-              : "Check ATS Score"}
-          </PrimaryButton>
-        </div>
-      </Card>
-
-      {result && (
-        <Card className="ri-enter" ref={resultRef} tabIndex={-1} aria-label="ATS score result">
-          <div className="flex flex-wrap items-center gap-5 mb-6 pb-5 border-b border-ri-border">
-            <div className="editorial text-5xl">
-              {result.overall_score.toFixed(0)}
-              <small className="text-xl text-ri-text-mute">/100</small>
+        {result && (
+          <Card className="ri-enter" ref={resultRef} tabIndex={-1} aria-label="ATS score result">
+            <div className="flex flex-wrap items-center gap-5 mb-6 pb-5 border-b border-ri-border">
+              <ReadinessRing title="ATS score" max={100} score={result.overall_score} />
+              <div>
+                <p className="ri-eyebrow">Résumé match · weighted checks</p>
+                <h2 className="ri-title text-xl mt-1">{result.rating}</h2>
+                {result.has_job_description && (
+                  <p className="hint mt-2">
+                    <span className="text-ri-good-fg">{result.matched_keywords.length} terms found</span> ·{" "}
+                    {result.missing_keywords.length} to review
+                  </p>
+                )}
+              </div>
             </div>
-            <div>
-              <p className="ri-eyebrow">Résumé match · weighted checks</p>
-              <h2 className="ri-title text-xl mt-1">{result.rating}</h2>
-            </div>
-            {result.has_job_description && (
-              <div className="ml-auto text-right text-sm">
-                <p className="font-medium text-ri-good-fg">{result.matched_keywords.length} terms found</p>
-                <p className="text-ri-text-mute">{result.missing_keywords.length} to review</p>
+            {!result.has_job_description && (
+              <div className="mb-5">
+                <Alert kind="info">
+                  This is a general resume-readiness check. Add a job description above and check again to
+                  also score keyword match against that specific posting (worth up to 40% of a full score) and
+                  get a recruiter&apos;s first read.
+                </Alert>
               </div>
             )}
-          </div>
-          {!result.has_job_description && (
-            <div className="mb-5">
-              <Alert kind="info">
-                This is a general resume-readiness check. Add a job description above and check again to also
-                score keyword match against that specific posting (worth up to 40% of a full score) and get a
-                recruiter&apos;s first read.
-              </Alert>
-            </div>
-          )}
 
-          <h3 className="ri-title mb-4">Category breakdown</h3>
-          <div className="space-y-3 mb-5">
-            {result.categories.map((cat) => (
-              <div key={cat.key} className="flex items-center gap-3 text-sm">
-                <span className="w-28 sm:w-56 shrink-0">
-                  {cat.label} ({cat.weight}%)
-                </span>
-                <div className="flex-1 h-2.5 rounded-full bg-ri-track overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${cat.score}%`,
-                      background: cat.score >= 80 ? "var(--ri-good-line)" : "var(--ri-accent)",
-                    }}
-                  />
-                </div>
-                <span className="w-8 text-right font-semibold">{cat.score.toFixed(0)}</span>
-              </div>
-            ))}
-          </div>
-          <details className="mb-5 text-sm">
-            <summary className="font-medium text-ri-accent">How scoring works</summary>
-            <p className="hint mt-2">{result.methodology}</p>
-            {result.categories
-              .filter((cat) => cat.checks?.length)
-              .map((cat) => (
-                <div key={cat.key} className="mt-3">
-                  <b>{cat.label}</b>
-                  {cat.checks.map((c, i) => (
-                    <p key={i} className="hint">
-                      {c.passed ? "Pass" : "Review"} · {c.name} · {c.detail}
-                    </p>
-                  ))}
+            <h3 className="ri-title mb-4">Category breakdown</h3>
+            <div className="space-y-3 mb-5">
+              {result.categories.map((cat) => (
+                <div key={cat.key} className="flex items-center gap-3 text-sm">
+                  <span className="category-label shrink-0">
+                    {cat.label} ({cat.weight}%)
+                  </span>
+                  <div className="flex-1 h-2.5 rounded-full bg-ri-track overflow-hidden">
+                    <div
+                      className="animated-check h-full rounded-full"
+                      style={{
+                        width: `${cat.score}%`,
+                        background: cat.score >= 80 ? "var(--ri-good-line)" : "var(--ri-accent)",
+                      }}
+                    />
+                  </div>
+                  <span className="w-8 text-right font-semibold">{cat.score.toFixed(0)}</span>
                 </div>
               ))}
-          </details>
-          {result.has_job_description && <ProjectEvidence result={result} />}
-
-          {result.recruiter_take && (
-            <div className="mb-6">
-              <p className="ri-eyebrow mb-1">Recruiter&apos;s first read</p>
-              <p className="mb-2 text-xs text-ri-text-mute">
-                AI-generated and subjective — not part of the score above.
-              </p>
-              <p
-                className="ri-ruled ri-ruled-margin py-1 pr-2 text-sm text-ri-text"
-                style={{ "--ri-margin-color": "var(--ri-accent)" } as React.CSSProperties}
-              >
-                {result.recruiter_take}
-              </p>
             </div>
-          )}
+            <details className="mb-5 text-sm">
+              <summary className="font-medium text-ri-accent">How scoring works</summary>
+              <p className="hint mt-2">{result.methodology}</p>
+              {result.categories
+                .filter((cat) => cat.checks?.length)
+                .map((cat) => (
+                  <div key={cat.key} className="mt-3">
+                    <b>{cat.label}</b>
+                    {cat.checks.map((c, i) => (
+                      <p key={i} className="hint">
+                        {c.passed ? "Pass" : "Review"} · {c.name} · {c.detail}
+                      </p>
+                    ))}
+                  </div>
+                ))}
+            </details>
+            {result.has_job_description && <ProjectEvidence result={result} />}
 
-          <details className="mb-5 text-sm">
-            <summary className="font-medium mb-3">Section ratings · out of 10</summary>
-            <div className="flex gap-3 flex-wrap mb-5">
-              {result.section_ranking.map((sec) => (
-                <div
-                  key={sec.section}
-                  className="flex-1 min-w-[100px] bg-ri-surface-alt border border-ri-border rounded-xl p-3 text-center"
+            {result.recruiter_take && (
+              <div className="mb-6">
+                <p className="ri-eyebrow mb-1">Recruiter&apos;s first read</p>
+                <p className="mb-2 text-xs text-ri-text-mute">
+                  AI-generated and subjective — not part of the score above.
+                </p>
+                <p
+                  className="ri-ruled ri-ruled-margin py-1 pr-2 text-sm text-ri-text"
+                  style={{ "--ri-margin-color": "var(--ri-accent)" } as React.CSSProperties}
                 >
-                  <div className="text-xl font-bold" style={{ color: scoreColor(sec.score) }}>
-                    {sec.score.toFixed(1)}
+                  {result.recruiter_take}
+                </p>
+              </div>
+            )}
+
+            <details className="mb-5 text-sm">
+              <summary className="font-medium mb-3">Section ratings · out of 10</summary>
+              <div className="flex gap-3 flex-wrap mb-5">
+                {result.section_ranking.map((sec) => (
+                  <div
+                    key={sec.section}
+                    className="flex-1 min-w-[100px] bg-ri-surface-alt border border-ri-border rounded-xl p-3 text-center"
+                  >
+                    <div className="text-xl font-bold" style={{ color: scoreColor(sec.score) }}>
+                      {sec.score.toFixed(1)}
+                    </div>
+                    <div className="text-xs text-ri-text-mute font-semibold uppercase tracking-wide mt-1">
+                      {sec.section}
+                    </div>
                   </div>
-                  <div className="text-xs text-ri-text-mute font-semibold uppercase tracking-wide mt-1">
-                    {sec.section}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </details>
-          {/* Keyword match, shown on the document instead of as a list of
+                ))}
+              </div>
+            </details>
+            {/* Keyword match, shown on the document instead of as a list of
               percentage bars -- see ScreenerView. Those bars also carried a
               dead {kw.matched ? "" : ""} left from removed emoji, which put
               a stray space in front of every keyword. */}
-          {result.has_job_description &&
-            result.matched_keywords.length + result.missing_keywords.length > 0 && (
-              <div className="mb-6">
-                <ScreenerView
-                  text={scoredText}
-                  matched={result.matched_keywords}
-                  missing={result.missing_keywords}
-                />
+            {result.has_job_description &&
+              result.matched_keywords.length + result.missing_keywords.length > 0 && (
+                <div className="mb-6">
+                  <ScreenerView
+                    text={scoredText}
+                    matched={result.matched_keywords}
+                    missing={result.missing_keywords}
+                  />
+                </div>
+              )}
+
+            {result.improvement_plan.length > 0 && (
+              <div>
+                <h3 className="font-bold text-sm mb-1">What to improve first</h3>
+                <p className="text-xs text-ri-text-mute mb-3">
+                  Estimated gains use the weight of each check. Add details only when you can support them.
+                </p>
+                <ul className="space-y-2">
+                  {result.improvement_plan.map((item, i) => {
+                    const style =
+                      item.priority === "high"
+                        ? "bg-ri-warn-bg border-ri-warn-line"
+                        : item.priority === "medium"
+                          ? "bg-ri-info-bg border-ri-info-line"
+                          : "bg-ri-good-bg border-ri-good-line";
+                    return (
+                      <li key={i} className={`text-sm px-3 py-2 rounded-lg border ${style}`}>
+                        <b>
+                          +{item.estimated_gain.toFixed(1)} pts [{item.category}]
+                        </b>{" "}
+                        — {item.action}
+                        <div className="text-xs opacity-80 mt-0.5">
+                          {item.reason} · Effort: {item.effort}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
-
-          {result.improvement_plan.length > 0 && (
-            <div>
-              <h3 className="font-bold text-sm mb-1">What to improve first</h3>
-              <p className="text-xs text-ri-text-mute mb-3">
-                Estimated gains use the weight of each check. Add details only when you can support them.
-              </p>
-              <ul className="space-y-2">
-                {result.improvement_plan.map((item, i) => {
-                  const style =
-                    item.priority === "high"
-                      ? "bg-ri-warn-bg border-ri-warn-line"
-                      : item.priority === "medium"
-                        ? "bg-ri-info-bg border-ri-info-line"
-                        : "bg-ri-good-bg border-ri-good-line";
-                  return (
-                    <li key={i} className={`text-sm px-3 py-2 rounded-lg border ${style}`}>
-                      <b>
-                        +{item.estimated_gain.toFixed(1)} pts [{item.category}]
-                      </b>{" "}
-                      — {item.action}
-                      <div className="text-xs opacity-80 mt-0.5">
-                        {item.reason} · Effort: {item.effort}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+            <div className="mt-6 space-y-3 border-t border-ri-border pt-5">
+              <h3 className="ri-title">From résumé to interview</h3>
+              {result.matched_keywords.slice(0, 3).map((k) => (
+                <p key={k.keyword} className="text-sm">
+                  Where did you use <strong>{k.label || k.keyword}</strong>, and how did you decide it was the
+                  right choice?
+                </p>
+              ))}
+              {result.missing_keywords.length > 0 && (
+                <p className="hint">
+                  Check your experience with{" "}
+                  {result.missing_keywords
+                    .slice(0, 3)
+                    .map((k) => k.label || k.keyword)
+                    .join(", ")}
+                  . A missing term may reflect different wording. Only add skills you can support.
+                </p>
+              )}
+              <Link href="/predict" className="inline-action">
+                Prepare questions for this role →
+              </Link>
             </div>
-          )}
-          <div className="mt-6 space-y-3 border-t border-ri-border pt-5">
-            <h3 className="ri-title">From résumé to interview</h3>
-            {result.matched_keywords.slice(0, 3).map((k) => (
-              <p key={k.keyword} className="text-sm">
-                Where did you use <strong>{k.label || k.keyword}</strong>, and how did you decide it was the
-                right choice?
-              </p>
-            ))}
-            {result.missing_keywords.length > 0 && (
-              <p className="hint">
-                Check your experience with{" "}
-                {result.missing_keywords
-                  .slice(0, 3)
-                  .map((k) => k.label || k.keyword)
-                  .join(", ")}
-                . A missing term may reflect different wording. Only add skills you can support.
-              </p>
-            )}
-            <Link href="/predict" className="inline-action">
-              Prepare questions for this role →
-            </Link>
-          </div>
-        </Card>
-      )}
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,39 +1,25 @@
 import Link from "next/link";
-import Image from "next/image";
+import ProductTour from "@/components/ProductTour";
 import { redirect } from "next/navigation";
-import { ArrowRight, CirclePlay, FileScan, MessagesSquare, Repeat2, Plus } from "lucide-react";
+import {
+  AudioLines,
+  Check,
+  ChartNoAxesCombined,
+  RotateCcw,
+  ArrowUpRight,
+  ArrowRight,
+  CirclePlay,
+  FileScan,
+  MessagesSquare,
+  Repeat2,
+  Plus,
+} from "lucide-react";
+import { SectionReveal, SpotlightCard } from "@/components/Studio";
+import { NeuralField } from "@/components/NeuralField";
 import { Brand } from "@/components/Brand";
 import { Example, Entry } from "@/components/Example";
 import "./landing.css";
 
-// Each side is a static family of engraving lines. No microphone data is represented.
-function Contours({ right = false }: { right?: boolean }) {
-  return (
-    <svg
-      className={"contours " + (right ? "east" : "west")}
-      viewBox="0 0 620 490"
-      preserveAspectRatio="none"
-      fill="none"
-      aria-hidden
-    >
-      {Array.from({ length: 82 }, (_, i) => {
-        const t = i / 81;
-        const d = right
-          ? `M -20 ${28 + 345 * t} C ${133 + 50 * t} ${97 + 425 * t}, ${80 + 155 * t} ${307 - 222 * t}, ${231 + 69 * t} ${274 + 79 * t} S 421 ${445 - 77 * t}, 650 ${430 + 47 * t}`
-          : `M -20 ${140 + 284 * t} C ${136 + 19 * t} ${-33 + 563 * t}, ${121 + 20 * t} ${395 - 292 * t}, ${246 + 57 * t} ${300 + 93 * t} S 487 ${381 + 58 * t}, 640 ${435 + 64 * t}`;
-        return (
-          <path
-            key={i}
-            d={d}
-            stroke="currentColor"
-            strokeWidth=".95"
-            opacity={0.28 + 0.46 * Math.sin(t * 3.14)}
-          />
-        );
-      })}
-    </svg>
-  );
-}
 const steps = [
   {
     icon: FileScan,
@@ -82,23 +68,29 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         <Brand />
         <nav aria-label="About ReflectAI">
           <a href="#how">How it works</a>
+          <a href="#preview">Product tour</a>
           <a href="#replay">Replay studio</a>
           <a href="#faq">FAQ</a>
         </nav>
         <Entry />
       </header>
       <section className="intro">
-        <Contours />
-        <Contours right />
+        <NeuralField />
         <div className="lead">
+          <div className="hero-kicker">
+            <span>
+              <AudioLines size={16} />
+            </span>
+            AI interview coach
+          </div>
           <h1>
-            Know how you think.
+            Inside your
             <br />
-            <em>Improve how you interview.</em>
+            <em>interview brain.</em>
           </h1>
           <p>
-            Practise with an AI interviewer, uncover the gaps in your answers and see exactly what improves
-            when you try again.
+            Practise with an adaptive AI interviewer. Find the gaps in your answers, retry the hard questions
+            and see exactly what improved.
           </p>
           <div className="hero-actions">
             <Link href="/practice" className="action">
@@ -109,41 +101,63 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               Explore a replay
             </a>
           </div>
+          <div className="assurances">
+            <Check size={15} /> No sign-up required <i /> <Check size={15} /> Voice or text
+          </div>
         </div>
       </section>
-      <Example />
-      <section id="how" className="home-section">
-        <p className="ri-eyebrow">How it works</p>
-        <h2 className="editorial">A practice loop built around you.</h2>
-        <div className="step-grid">
-          {steps.map(({ icon: Icon, title, text }) => (
-            <article key={title}>
-              <Icon size={24} strokeWidth={1.6} />
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </article>
-          ))}
-        </div>
-        <div className="product-shots">
-          <figure>
-            <Image
-              src="/room.png"
-              width={1120}
-              height={810}
-              alt="Practice room with a behavioural question and recording controls"
-            />
-            <figcaption>Interview room · sample profile</figcaption>
-          </figure>
-          <figure>
-            <Image
-              src="/match.png"
-              width={1120}
-              height={810}
-              alt="Job match with weighted checks on an example résumé"
-            />
-            <figcaption>Job match · sample résumé and posting</figcaption>
-          </figure>
-        </div>
+      <SpotlightCard className="tour-strip">
+        {[
+          {
+            icon: MessagesSquare,
+            title: "Adaptive interviews",
+            body: "Questions that follow your experience.",
+            to: "/practice",
+          },
+          {
+            icon: ChartNoAxesCombined,
+            title: "Answer insights",
+            body: "Feedback tied to your own words.",
+            to: "#preview",
+          },
+          {
+            icon: RotateCcw,
+            title: "Replay studio",
+            body: "Retry, compare and track progress.",
+            to: "#replay",
+          },
+        ].map(({ icon: Icon, title, body, to }) => (
+          <Link href={to} key={title}>
+            <span className="feature-icon">
+              <Icon size={23} strokeWidth={1.75} />
+            </span>
+            <span>
+              <strong>{title}</strong>
+              <small>{body}</small>
+            </span>
+            <ArrowUpRight className="feature-arrow" size={16} />
+          </Link>
+        ))}
+      </SpotlightCard>
+      <SectionReveal>
+        <section id="how" className="home-section">
+          <p className="ri-eyebrow">How it works</p>
+          <h2 className="editorial">A practice loop built around you.</h2>
+          <div className="step-grid">
+            {steps.map(({ icon: Icon, title, text }) => (
+              <SpotlightCard key={title}>
+                <Icon size={24} strokeWidth={1.6} />
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </SpotlightCard>
+            ))}
+          </div>
+        </section>
+      </SectionReveal>
+      <SectionReveal className="home-section">
+        <ProductTour />
+      </SectionReveal>
+      <SectionReveal className="home-section showcase">
         <div className="trust">
           <h2 className="editorial">See the evidence behind each score.</h2>
           <p>
@@ -151,7 +165,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             AI commentary stays separate. A retry leaves your original report intact.
           </p>
         </div>
-      </section>
+        <Example />
+      </SectionReveal>
       <section id="faq" className="home-section faq">
         <h2 className="editorial">Questions, answered.</h2>
         <div>
@@ -166,6 +181,12 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           ))}
         </div>
       </section>
+      <div className="final-invite">
+        <h2 className="editorial">Ready for your next question?</h2>
+        <Link href="/practice" className="action">
+          Start practising <ArrowRight size={16} />
+        </Link>
+      </div>
       <footer className="mast">
         <Brand />
         <Link href="/overview">Workspace</Link>

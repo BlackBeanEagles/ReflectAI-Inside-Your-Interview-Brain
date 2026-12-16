@@ -1,4 +1,5 @@
 "use client";
+import { SpotlightCard } from "./Studio";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -65,71 +66,73 @@ export function Example() {
   const [index, setIndex] = useState(0);
   const item = examples[index];
   return (
-    <section id="replay" aria-label="Illustrative interview replay" className="demo">
-      <div className="demo-heading">
-        <span className="demo-icon">
-          <Layers size={18} />
-        </span>
-        <h2>Replay studio</h2>
-        <span className="sample">Sample session</span>
-        <div className="stepper">
-          <button aria-label="Previous example" onClick={() => setIndex((index + 2) % 3)}>
-            <ChevronLeft size={16} />
-          </button>
-          <span>{index + 1} / 3</span>
-          <button aria-label="Next example" onClick={() => setIndex((index + 1) % 3)}>
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      </div>
-      <div className="demo-body" aria-live="polite">
-        <div className="demo-question">
-          <div>
-            <div className="ri-eyebrow">{item.type} question</div>
-            <h3>{item.question}</h3>
-          </div>
-          <span className="lift">
-            <ArrowUpRight size={16} strokeWidth={2.4} /> +
-            {(Number(item.after) - Number(item.before)).toFixed(1)} points
+    <section id="replay" aria-label="Illustrative interview replay">
+      <SpotlightCard className="demo">
+        <div className="demo-heading">
+          <span className="demo-icon">
+            <Layers size={18} />
           </span>
+          <h2>Replay studio</h2>
+          <span className="sample">Sample session</span>
+          <div className="stepper">
+            <button aria-label="Previous example" onClick={() => setIndex((index + 2) % 3)}>
+              <ChevronLeft size={16} />
+            </button>
+            <span>{index + 1} / 3</span>
+            <button aria-label="Next example" onClick={() => setIndex((index + 1) % 3)}>
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
-        <div className="answer-pair">
-          <div>
-            <div className="attempt">
-              <span className="dot" />
-              First attempt{" "}
-              <b>
-                {item.before}
-                <small>/10</small>
-              </b>
+        <div className="demo-body" aria-live="polite">
+          <div className="demo-question">
+            <div>
+              <div className="ri-eyebrow">{item.type} question</div>
+              <h3>{item.question}</h3>
             </div>
-            <p>{item.first}</p>
+            <span className="lift">
+              <ArrowUpRight size={16} strokeWidth={2.4} /> +
+              {(Number(item.after) - Number(item.before)).toFixed(1)} points
+            </span>
           </div>
-          <div>
-            <div className="attempt">
-              <CheckCircle2 size={16} />
-              Revised answer{" "}
-              <b>
-                {item.after}
-                <small>/10</small>
-              </b>
+          <div className="answer-pair">
+            <div>
+              <div className="attempt">
+                <span className="dot" />
+                First attempt{" "}
+                <b>
+                  {item.before}
+                  <small>/10</small>
+                </b>
+              </div>
+              <p>{item.first}</p>
             </div>
-            <p>
-              <mark className="evidence">{item.edit}</mark>
-              {item.end}
-            </p>
+            <div>
+              <div className="attempt">
+                <CheckCircle2 size={16} />
+                Revised answer{" "}
+                <b>
+                  {item.after}
+                  <small>/10</small>
+                </b>
+              </div>
+              <p>
+                <mark className="evidence">{item.edit}</mark>
+                {item.end}
+              </p>
+            </div>
+          </div>
+          <div className="coach-line">
+            <Sparkles size={19} />
+            <div>
+              <b>
+                {item.focus} &nbsp;{item.change}
+              </b>
+              <p>{item.why}</p>
+            </div>
           </div>
         </div>
-        <div className="coach-line">
-          <Sparkles size={19} />
-          <div>
-            <b>
-              {item.focus} &nbsp;{item.change}
-            </b>
-            <p>{item.why}</p>
-          </div>
-        </div>
-      </div>
+      </SpotlightCard>
     </section>
   );
 }

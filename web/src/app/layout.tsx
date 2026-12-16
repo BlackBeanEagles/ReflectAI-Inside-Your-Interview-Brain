@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { LearningProvider } from "@/lib/learning";
 import "./globals.css";
 import "./studio.css";
+import "./midnight.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ResumeProvider } from "@/lib/resume-context";
 import CommandPalette from "@/components/CommandPalette";
@@ -15,14 +16,6 @@ const inter = localFont({
   weight: "100 900",
   variable: "--font-inter",
 });
-const serif = localFont({
-  src: [
-    { path: "./fonts/source-serif-4-latin-wght-normal.woff2", style: "normal", weight: "200 900" },
-    { path: "./fonts/source-serif-4-latin-wght-italic.woff2", style: "italic", weight: "200 900" },
-  ],
-  variable: "--font-editorial",
-});
-
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://reflect-ai-inside-your-interview-br.vercel.app";
 
 const DESCRIPTION =
@@ -67,26 +60,26 @@ export const metadata: Metadata = {
 // if it is put on the latter. This is what paints the Android status bar and
 // the browser chrome once the app is installed.
 export const viewport: Viewport = {
-  themeColor: "#faf9f6",
-  colorScheme: "light",
+  themeColor: "#080b16",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${serif.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      data-theme="dark"
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+      className={`${inter.variable} h-full antialiased`}
+    >
       <head>
-        {/* Applies a saved dark theme before first paint. The palette's own
-            restore runs after hydration, which is one full render too late:
-            a user who chose dark would get a white flash on every load.
-            Deliberately reads only the stored choice and never
-            prefers-color-scheme -- dark is opt-in here, not inherited from
-            the OS. Wrapped in try/catch because localStorage throws rather
-            than returning null in a private window. */}
+        {/* Resolve an explicit light preference before the first paint. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
               "try{var t=localStorage.getItem('reflectinterview_theme');" +
-              "if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}",
+              "if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}",
           }}
         />
       </head>

@@ -33,6 +33,7 @@ import ScoreVerdict from "@/components/ScoreVerdict";
 import { ResumePicker } from "@/components/ResumePicker";
 import RoundExplorer from "@/components/RoundExplorer";
 import Link from "next/link";
+import { AIOrb, InterviewStatus, AudioWaveform, type OrbState } from "@/components/AIOrb";
 import { Brand } from "@/components/Brand";
 import { useLearning } from "@/lib/learning";
 import { label } from "@/lib/rubric";
@@ -137,15 +138,6 @@ function AudioPreview({ blob }: { blob: Blob }) {
   return <audio className="max-w-full h-10" ref={player} controls aria-label="Review recording" />;
 }
 
-function speakText(text: string) {
-  if (!("speechSynthesis" in window)) {
-    alert("Speech synthesis isn't supported in this browser.");
-    return;
-  }
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-}
-
 function InterviewSessionInner() {
   usePageTitle("Interview practice — ReflectAI");
   const { token, user, loading: authLoading } = useAuth();
@@ -219,6 +211,50 @@ function InterviewSessionInner() {
 
   // ── Voice recording state ──────────────────────────────────────────────
   const [recording, setRecording] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [liveStream, setLiveStream] = useState<MediaStream | null>(null);
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  function silence() {
+    utterance.current = null;
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  }
+  function readQuestion(text: string) {
+    silence();
+    if (speaking) return;
+    if (!window.speechSynthesis) {
+      setVoiceError("Question playback is unavailable in this browser.");
+      return;
+    }
+    setVoiceError(null);
+    const speech = new SpeechSynthesisUtterance(text);
+    const languages: Record<string, string> = {
+      English: "en",
+      Spanish: "es",
+      French: "fr",
+      German: "de",
+      Portuguese: "pt",
+      Hindi: "hi",
+      "Mandarin Chinese": "zh",
+      Japanese: "ja",
+      Arabic: "ar",
+    };
+    speech.lang = languages[language] || "en";
+    utterance.current = speech;
+    speech.onstart = () => {
+      if (utterance.current === speech) setSpeaking(true);
+    };
+    speech.onend = () => {
+      if (utterance.current === speech) setSpeaking(false);
+    };
+    speech.onerror = () => {
+      if (utterance.current === speech) {
+        setSpeaking(false);
+        setVoiceError("Playback failed. You can still read the question and answer below.");
+      }
+    };
+    window.speechSynthesis.speak(speech);
+  }
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceAnalysis, setVoiceAnalysis] = useState<VoiceAnalysis | null>(null);
@@ -468,6 +504,7 @@ function InterviewSessionInner() {
   }
 
   async function fetchNextQuestion(opts: FetchOpts) {
+    silence();
     lastFetchOptsRef.current = opts;
     const activeCleaned = opts.cleanedOverride || cleaned;
     const activeSession = opts.sessionOverride || sessionId;
@@ -538,7 +575,6 @@ function InterviewSessionInner() {
         setTransitionMessage(null);
       }
 
-      window.speechSynthesis?.cancel();
       setRecovering(false);
       setVoiceError(null);
       setEvalError(null);
@@ -567,7 +603,7 @@ function InterviewSessionInner() {
 
   // ── Voice recording ─────────────────────────────────────────────────────
   async function startRecording() {
-    window.speechSynthesis?.cancel();
+    silence();
     setMicPending(true);
     setVoiceError(null);
     try {
@@ -584,13 +620,22 @@ function InterviewSessionInner() {
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
+      recorder.onerror = () => {
+        setVoiceError("Recording stopped unexpectedly. Try again or type your answer.");
+        setRecording(false);
+        setLiveStream(null);
+        stream.getTracks().forEach((track) => track.stop());
+      };
       recorder.onstop = () => {
+        setLiveStream(null);
+        setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         setAudioBlob(blob);
         stream.getTracks().forEach((t) => t.stop());
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
+      setLiveStream(stream);
       setRecording(true);
     } catch {
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -601,8 +646,7 @@ function InterviewSessionInner() {
   }
 
   function stopRecording() {
-    mediaRecorderRef.current?.stop();
-    setRecording(false);
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
   }
 
   async function transcribeRecording() {
@@ -636,6 +680,7 @@ function InterviewSessionInner() {
       confirmFinish
     )
       return;
+    silence();
     const signal = nextEvalSignal();
     setEvalLoading(true);
     setEvalError(null);
@@ -749,7 +794,7 @@ function InterviewSessionInner() {
         );
       workspace.addReport({ report: result, session_id: sessionId, created_at: new Date().toISOString() });
       clearSavedSession();
-      window.speechSynthesis?.cancel();
+      silence();
       setReport(result);
       setPhase("report");
     } catch (err) {
@@ -780,7 +825,7 @@ function InterviewSessionInner() {
 
   function handleResetInterview() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
-    window.speechSynthesis?.cancel();
+    silence();
     setRecovering(false);
     setHrScores(0);
     setSaveWarning(false);
@@ -848,6 +893,34 @@ function InterviewSessionInner() {
 
   // ── Render: interview phase ─────────────────────────────────────────────
   if (phase === "interview") {
+    const pending = reportLoading
+      ? "Writing report"
+      : evalLoading
+        ? "Evaluating"
+        : nextLoading
+          ? "Preparing question"
+          : micPending
+            ? "Requesting access"
+            : transcribing
+              ? "Transcribing"
+              : "";
+    const state: OrbState = recording
+      ? "listening"
+      : pending
+        ? "processing"
+        : speaking
+          ? "responding"
+          : voiceError || evalError || interviewError || reportError
+            ? "error"
+            : "idle";
+    const orb = (
+      <InterviewStatus
+        key={count}
+        state={state}
+        note={pending || (evaluated && state === "idle" ? "Feedback ready" : undefined)}
+        startedAt={evaluated || pending || !currentQuestion ? null : questionStartedAt}
+      />
+    );
     return (
       <div className="interview-room ri-enter space-y-5">
         <div className="flex items-center justify-between gap-3 border-b border-ri-border pb-4">
@@ -961,6 +1034,7 @@ function InterviewSessionInner() {
           <RoundProgress current={count} total={MAX_QUESTIONS} round={round} />
         </div>
 
+        {(confirmFinish || confirmReset) && reportLoading && orb}
         {!confirmReset && !confirmFinish && (
           <>
             {transitionMessage && (
@@ -969,6 +1043,7 @@ function InterviewSessionInner() {
               </Alert>
             )}
 
+            {(!currentQuestion || interviewError || interviewComplete) && !recovering && orb}
             {interviewComplete ? (
               <Card>
                 <Alert kind="success">
@@ -1034,33 +1109,38 @@ function InterviewSessionInner() {
                 </PrimaryButton>
               </Card>
             ) : currentQuestion ? (
-              <Card key={count} className="ri-enter">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <RoundBadge round={round} />
-                  {/* Disclosure belongs in the room, not only on the landing
+              <Card key={count} className="ri-enter question-card glow-frame">
+                <div className="question-stage">
+                  {orb}
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <RoundBadge round={round} />
+                      {/* Disclosure belongs in the room, not only on the landing
                     page. By the time someone is three questions deep and
                     being scored, the marketing copy is long gone -- and this
                     is exactly the point where a persona can quietly start
                     reading as a person. */}
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-ri-text-mute">
-                    <Sparkles size={12} strokeWidth={1.75} aria-hidden />
-                    AI interviewer ·{" "}
-                    {round === "hr"
-                      ? "Recruiter"
-                      : round === "technical"
-                        ? "Technical lead"
-                        : "Rapid-fire coach"}
-                  </span>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-ri-text-mute">
+                        <Sparkles size={12} strokeWidth={1.75} aria-hidden />
+                        AI interviewer ·{" "}
+                        {round === "hr"
+                          ? "Recruiter"
+                          : round === "technical"
+                            ? "Technical lead"
+                            : "Rapid-fire coach"}
+                      </span>
+                    </div>
+                    <p className="question">{currentQuestion}</p>
+                    <button
+                      disabled={locked}
+                      onClick={() => readQuestion(currentQuestion)}
+                      className="ri-focus mt-3 flex items-center gap-1.5 text-sm text-ri-text-mute transition-colors hover:text-ri-text"
+                    >
+                      <Volume2 size={15} strokeWidth={1.75} aria-hidden />
+                      {speaking ? "Stop playback" : "Listen to the question"}
+                    </button>
+                  </div>
                 </div>
-                <p className="question">{currentQuestion}</p>
-                <button
-                  disabled={micPending || recording}
-                  onClick={() => speakText(currentQuestion)}
-                  className="ri-focus mt-3 flex items-center gap-1.5 text-sm text-ri-text-mute transition-colors hover:text-ri-text"
-                >
-                  <Volume2 size={15} strokeWidth={1.75} aria-hidden />
-                  Listen to the question
-                </button>
 
                 {!evaluated ? (
                   <>
@@ -1072,7 +1152,7 @@ function InterviewSessionInner() {
                           if (!evalLoading && !nextLoading && !transcribing) setAnswer(v);
                         }}
                         placeholder="Type your answer, or record it below…"
-                        rows={5}
+                        rows={4}
                         onSubmit={() => {
                           if (!evaluated && !evalLoading && answer.trim()) handleEvaluate();
                         }}
@@ -1113,6 +1193,7 @@ function InterviewSessionInner() {
                             Stop recording
                           </SecondaryButton>
                         )}
+                        {recording && liveStream && <AudioWaveform stream={liveStream} />}
                         {audioBlob && !recording && <AudioPreview blob={audioBlob} />}
                         {audioBlob && !recording && (
                           <SecondaryButton onClick={transcribeRecording} disabled={locked}>
@@ -1252,7 +1333,7 @@ function InterviewSessionInner() {
 
   // ── Render: setup phase ─────────────────────────────────────────────────
   return (
-    <div className="ri-enter space-y-6">
+    <div className="setup ri-enter space-y-6">
       <div>
         <p className="ri-eyebrow mb-2">Interview practice</p>
         <h1 className="ri-display">Set up your interview</h1>
@@ -1261,128 +1342,143 @@ function InterviewSessionInner() {
         </p>
       </div>
       <Card>
-        <fieldset disabled={setupLoading} className="min-w-0">
-          <div className="form-grid mb-6">
-            <label>
-              Target role
-              <input
-                placeholder="Choose or type a role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                list="roles"
-                maxLength={120}
-              />
-              <datalist id="roles">
-                {ROLE_PRESETS.map((r) => (
-                  <option key={r} value={r} />
-                ))}
-              </datalist>
-            </label>
-            <label>
-              Interview length
-              <select value={MAX_QUESTIONS} onChange={(e) => setLimit(Number(e.target.value))}>
-                <option value={2}>Warm-up · 2 behavioural questions</option>
-                <option value={5}>Short · up to 5 questions</option>
-                <option value={10}>Full · up to 10 questions</option>
-              </select>
-            </label>
-          </div>
-          {setupError && (
-            <div className="mb-4">
-              <Alert kind="error">{setupError}</Alert>
-            </div>
-          )}
-
-          <ResumePicker
-            method={resumeMethod}
-            onMethodChange={setResumeMethod}
-            text={resumeText}
-            onTextChange={setResumeText}
-            file={resumeFile}
-            onFileChange={setResumeFile}
-            label="Your resume"
-            onSample={(sampleRole) => {
-              if (ROLE_PRESETS.includes(sampleRole)) setRole(sampleRole);
-            }}
-          />
-
-          <details className="my-5 border-y border-ri-border py-4">
-            <summary className="font-medium text-sm">
-              Experience, language &amp; job description {jobDescription ? "· posting added" : ""}
-            </summary>
-            <div className="form-grid my-4">
+        <fieldset disabled={setupLoading} className="setup-grid min-w-0">
+          <div>
+            <div className="form-grid mb-6">
               <label>
-                Experience
-                <select value={level} onChange={(e) => setLevel(e.target.value)}>
-                  <option value="">Use résumé context</option>
-                  {["Student", "New graduate", "Early career", "Mid-level", "Senior", "Lead"].map((l) => (
-                    <option key={l}>{l}</option>
+                Target role
+                <input
+                  placeholder="Choose or type a role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  list="roles"
+                  maxLength={120}
+                />
+                <datalist id="roles">
+                  {ROLE_PRESETS.map((r) => (
+                    <option key={r} value={r} />
                   ))}
-                </select>
+                </datalist>
               </label>
               <label>
-                Interview language
-                <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-                  {LANGUAGE_PRESETS.map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
+                Interview length
+                <select value={MAX_QUESTIONS} onChange={(e) => setLimit(Number(e.target.value))}>
+                  <option value={2}>Warm-up · 2 behavioural questions</option>
+                  <option value={5}>Short · up to 5 questions</option>
+                  <option value={10}>Full · up to 10 questions</option>
                 </select>
               </label>
             </div>
-            <TextArea
-              rows={4}
-              label="Job description (optional)"
-              value={jobDescription}
-              onChange={setJobDescription}
-              hint="The interviewer uses the first 1,600 characters to tailor questions. Remove sensitive details."
+            {setupError && (
+              <div className="mb-4">
+                <Alert kind="error">{setupError}</Alert>
+              </div>
+            )}
+
+            <ResumePicker
+              method={resumeMethod}
+              onMethodChange={setResumeMethod}
+              text={resumeText}
+              onTextChange={setResumeText}
+              file={resumeFile}
+              onFileChange={setResumeFile}
+              label="Your resume"
+              onSample={(sampleRole) => {
+                if (ROLE_PRESETS.includes(sampleRole)) setRole(sampleRole);
+              }}
             />
-          </details>
-          <div className="coaching space-y-2">
-            <p className="ri-eyebrow">Your briefing</p>
-            <p className="text-sm">
-              {MAX_QUESTIONS === 2
-                ? "Two behavioural questions on your experience. Focus on your actions and the result."
-                : "Start with two behavioural questions. A technical lead will explore your projects. A short pressure round may follow if technical scores dip."}{" "}
-              You can finish after one saved answer.
-            </p>
-            {workspace.next && (
-              <label className="text-sm flex items-center gap-2">
-                <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} />
-                Focus on {label(workspace.next.key)} from your last practice
+
+            <details className="my-5 border-y border-ri-border py-4">
+              <summary className="font-medium text-sm">
+                Experience, language &amp; job description {jobDescription ? "· posting added" : ""}
+              </summary>
+              <div className="form-grid my-4">
+                <label>
+                  Experience
+                  <select value={level} onChange={(e) => setLevel(e.target.value)}>
+                    <option value="">Use résumé context</option>
+                    {["Student", "New graduate", "Early career", "Mid-level", "Senior", "Lead"].map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Interview language
+                  <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                    {LANGUAGE_PRESETS.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <TextArea
+                rows={4}
+                label="Job description (optional)"
+                value={jobDescription}
+                onChange={setJobDescription}
+                hint="The interviewer uses the first 1,600 characters to tailor questions. Remove sensitive details."
+              />
+            </details>
+          </div>
+          <div className="brief">
+            <div className="coaching space-y-3">
+              <div className="brief-heading">
+                <AIOrb state={setupLoading ? "processing" : "idle"} />
+                <div>
+                  <p className="ri-eyebrow">Your briefing</p>
+                  <strong>{role || "Mock interview"}</strong>
+                </div>
+              </div>
+              <div className="brief-items">
+                <span>{language}</span>
+                <span>Up to {MAX_QUESTIONS} questions</span>
+              </div>
+              <p className="sr-only">Interview details</p>
+              <p className="text-sm">
+                {MAX_QUESTIONS === 2
+                  ? "Two behavioural questions on your experience. Focus on your actions and the result."
+                  : "Start with two behavioural questions. A technical lead will explore your projects. A short pressure round may follow if technical scores dip."}{" "}
+                You can finish after one saved answer.
+              </p>
+              {workspace.next && (
+                <label className="text-sm flex items-center gap-2">
+                  <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} />
+                  Focus on {label(workspace.next.key)} from your last practice
+                </label>
+              )}
+            </div>
+            {storageEnabled && user && (
+              <label className="flex items-start gap-2 mt-4 text-sm">
+                <input
+                  type="checkbox"
+                  checked={storeConsent}
+                  onChange={(e) => setStoreConsent(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>Save my résumé, answers and report to my account for later review.</span>
               </label>
             )}
-          </div>
-          {storageEnabled && user && (
-            <label className="flex items-start gap-2 mt-4 text-sm">
-              <input
-                type="checkbox"
-                checked={storeConsent}
-                onChange={(e) => setStoreConsent(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span>Save my résumé, answers and report to my account for later review.</span>
-            </label>
-          )}
 
-          <div className="mt-6">
-            <p className="hint mb-3">
-              This browser keeps your parsed profile and current question for recovery. A recording is sent to
-              Groq only when you choose to transcribe it.
-            </p>
-            <PrimaryButton onClick={handleStart} disabled={setupLoading || authLoading} className="w-full">
-              {setupLoading ? "Parsing resume…" : "Start interview"}
-            </PrimaryButton>
-            {/* This is the request that actually meets the cold start: it is
+            <div className="mt-6">
+              <p className="hint mb-3">
+                This browser keeps your parsed profile and current question for recovery. A recording is sent
+                to Groq only when you choose to transcribe it.
+              </p>
+              <PrimaryButton onClick={handleStart} disabled={setupLoading || authLoading} className="w-full">
+                {setupLoading ? "Parsing resume…" : "Start interview"}
+              </PrimaryButton>
+              {/* This is the request that actually meets the cold start: it is
               the first call a visitor makes, and the API sleeps when idle.
               The rest of the flow explains the wait through <Thinking>,
               which isn't rendered here -- the button carries the loading
               state on this screen -- so the note has to be explicit. */}
-            {setupSlow && (
-              <p className="ri-enter mt-2.5 text-xs text-ri-text-mute">
-                The server sleeps when idle and is starting back up — this first request can take up to a
-                minute. Reloading restarts the wait, so it&apos;s worth sitting through.
-              </p>
-            )}
+              {setupSlow && (
+                <p className="ri-enter mt-2.5 text-xs text-ri-text-mute">
+                  The server sleeps when idle and is starting back up — this first request can take up to a
+                  minute. Reloading restarts the wait, so it&apos;s worth sitting through.
+                </p>
+              )}
+            </div>
           </div>
         </fieldset>
       </Card>

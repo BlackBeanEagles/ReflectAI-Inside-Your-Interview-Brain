@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 // The interview, answer by answer.
 //
 // Everything else in the report is a summary of this, and until now this
@@ -47,7 +48,7 @@ export default function Transcript({
           const accent = ROUND_ACCENT[it.round] || "var(--ri-accent)";
           return (
             <li key={i}>
-              <details className="group rounded-[var(--ri-radius-control)] border border-ri-border bg-ri-surface">
+              <details className="replay-step group rounded-[var(--ri-radius-control)] border border-ri-border bg-ri-surface">
                 <summary className="ri-focus flex cursor-pointer list-none items-start gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
                   <span className="mt-0.5 shrink-0 text-xs tabular-nums text-ri-text-mute">Q{i + 1}</span>
                   <span className="min-w-0 flex-1">
@@ -67,6 +68,10 @@ export default function Transcript({
                   >
                     {it.final_score.toFixed(1)}
                   </span>
+                  <ChevronDown
+                    size={17}
+                    className="shrink-0 text-ri-text-mute transition-transform group-open:rotate-180"
+                  />
                 </summary>
 
                 <div className="space-y-3 border-t border-ri-border px-3 pb-3 pt-3">

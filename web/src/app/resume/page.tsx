@@ -3,6 +3,7 @@
 import Retry from "@/components/Retry";
 import { useLearning } from "@/lib/learning";
 import Link from "next/link";
+import { FileSearch, Layers } from "lucide-react";
 import { useState } from "react";
 import * as api from "@/lib/api";
 import { friendlyError, isAbortError, useAbortSignal, usePageTitle, useResultFocus } from "@/lib/hooks";
@@ -142,83 +143,105 @@ export default function ResumeAnalysisPage() {
         </p>
       </div>
 
-      <Card>
-        {error && (
-          <div className="mb-4">
-            <Alert kind="error">{error}</Alert>
-          </div>
-        )}
-        <ResumePicker
-          method={method}
-          onMethodChange={setMethod}
-          text={text}
-          onTextChange={setText}
-          file={file}
-          onFileChange={setFile}
-          label="Your resume"
-        />
-        <div className="flex gap-3 mt-4">
-          <PrimaryButton onClick={handleParse} disabled={loading}>
-            {loading ? "Parsing…" : "Review résumé"}
-          </PrimaryButton>
-          <SecondaryButton onClick={handleClear}>Clear</SecondaryButton>
-        </div>
-      </Card>
-
-      {loading && <Spinner label="Parsing resume…" />}
-
-      {cleaned && (
-        <Card className="ri-enter" ref={cleanedRef} tabIndex={-1} aria-label="Extracted resume data">
-          <h2 className="ri-eyebrow mb-3">What the interviewer will read</h2>
-          {!cleaned.skills.length && !cleaned.projects.length && !cleaned.experience.length && (
-            <Alert kind="info">
-              No sections recognised. Paste selectable text with section headings, especially for scanned
-              PDFs.
-            </Alert>
+      <div className="document-layout">
+        <Card>
+          <h2 className="signal-title mb-5">
+            <Layers />
+            Source document
+          </h2>
+          {error && (
+            <div className="mb-4">
+              <Alert kind="error">{error}</Alert>
+            </div>
           )}
-          <div className="grid sm:grid-cols-3 gap-4 text-sm">
-            <div>
-              <p className="font-semibold text-ri-text-mute mb-1">Skills ({cleaned.skills.length})</p>
-              <div className="flex flex-wrap gap-1.5">
-                {cleaned.skills.map((s, i) => (
-                  <span
-                    key={i}
-                    className="px-2 py-0.5 rounded-full bg-ri-chip-bg text-ri-chip-fg text-xs font-medium"
-                  >
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="font-semibold text-ri-text-mute mb-1">Projects ({cleaned.projects.length})</p>
-              <ul className="space-y-1">
-                {cleaned.projects.map((p, i) => (
-                  <li key={i}>{p}</li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <p className="font-semibold text-ri-text-mute mb-1">Experience ({cleaned.experience.length})</p>
-              <ul className="space-y-1">
-                {cleaned.experience.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-ri-border flex flex-wrap gap-4">
-            <Link className="quiet-action" href="/ats">
-              Match a job posting
-            </Link>
-            <PrimaryButton onClick={handleGenerateQuestion} disabled={questionLoading}>
-              {questionLoading ? "Writing a question…" : "Try a question from this"}
+          <ResumePicker
+            method={method}
+            onMethodChange={setMethod}
+            text={text}
+            onTextChange={setText}
+            file={file}
+            onFileChange={setFile}
+            label="Your resume"
+          />
+          <div className="flex gap-3 mt-4">
+            <PrimaryButton onClick={handleParse} disabled={loading}>
+              {loading ? "Parsing…" : "Review résumé"}
             </PrimaryButton>
+            <SecondaryButton onClick={handleClear}>Clear</SecondaryButton>
           </div>
         </Card>
-      )}
 
+        {!cleaned && (
+          <div className="document-wait glass">
+            <FileSearch size={36} strokeWidth={1.4} />
+            {loading ? (
+              <Spinner label="Parsing resume…" />
+            ) : (
+              <>
+                <h2 className="ri-title">What the interviewer sees</h2>
+                <p className="hint">
+                  Review your résumé to check the extracted skills, projects and experience before you
+                  practise.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        {cleaned && (
+          <Card className="ri-enter" ref={cleanedRef} tabIndex={-1} aria-label="Extracted resume data">
+            <h2 className="ri-eyebrow mb-3">What the interviewer will read</h2>
+            {!cleaned.skills.length && !cleaned.projects.length && !cleaned.experience.length && (
+              <Alert kind="info">
+                No sections recognised. Paste selectable text with section headings, especially for scanned
+                PDFs.
+              </Alert>
+            )}
+            <div className="document-sections text-sm">
+              <div>
+                <p className="font-semibold text-ri-text-mute mb-1">Skills ({cleaned.skills.length})</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {cleaned.skills.map((s, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-0.5 rounded-full bg-ri-chip-bg text-ri-chip-fg text-xs font-medium"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="font-semibold text-ri-text-mute mb-1">Projects ({cleaned.projects.length})</p>
+                <ul className="space-y-1">
+                  {cleaned.projects.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="font-semibold text-ri-text-mute mb-1">
+                  Experience ({cleaned.experience.length})
+                </p>
+                <ul className="space-y-1">
+                  {cleaned.experience.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-ri-border flex flex-wrap gap-4">
+              <Link className="quiet-action" href="/ats">
+                Match a job posting
+              </Link>
+              <PrimaryButton onClick={handleGenerateQuestion} disabled={questionLoading}>
+                {questionLoading ? "Writing a question…" : "Try a question from this"}
+              </PrimaryButton>
+            </div>
+          </Card>
+        )}
+      </div>
       {question && (
         <Card className="ri-enter">
           <div className="p-4 rounded-lg border-l-4 border-ri-tech bg-ri-surface-alt text-base">

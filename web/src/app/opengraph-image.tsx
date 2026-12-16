@@ -12,70 +12,63 @@ export const contentType = "image/png";
 
 export default function Image() {
   return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          background: "#faf9f6",
-          padding: 80,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <div
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 999,
-              background: "#4f46e5",
-              display: "flex",
-            }}
-          />
-          <div style={{ fontSize: 26, color: "#6a645a", letterSpacing: 2 }}>
-            REFLECTINTERVIEW
-          </div>
-        </div>
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        background: "#080b16",
+        padding: 80,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div
+          style={{
+            width: 10,
+            height: 10,
+            borderRadius: 999,
+            background: "#b18aff",
+            display: "flex",
+          }}
+        />
+        <div style={{ fontSize: 26, color: "#a4acc0", letterSpacing: 2 }}>ReflectAI</div>
+      </div>
 
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              fontSize: 82,
-              lineHeight: 1.05,
-              color: "#1c1a17",
-              letterSpacing: -2.5,
-              maxWidth: 900,
-              display: "flex",
-            }}
-          >
-            Practice the interview before it counts.
-          </div>
-          <div style={{ fontSize: 30, color: "#6a645a", marginTop: 28, maxWidth: 820, display: "flex" }}>
-            An adaptive mock interview built from your own resume — scored, with
-            specific feedback on every answer.
-          </div>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <div
+          style={{
+            fontSize: 82,
+            lineHeight: 1.05,
+            color: "#f1f3fa",
+            letterSpacing: -2.5,
+            maxWidth: 900,
+            display: "flex",
+          }}
+        >
+          Inside your interview brain.
         </div>
-
-        {/* The three rounds, in their real colours: the same escalation the
-            product uses, so the card previews the actual thing. */}
-        <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
-          {[
-            { label: "HR round", color: "#4f46e5" },
-            { label: "Technical round", color: "#a2570a" },
-            { label: "Stress round", color: "#b3223f" },
-          ].map((r) => (
-            <div key={r.label} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div
-                style={{ width: 34, height: 3, borderRadius: 999, background: r.color, display: "flex" }}
-              />
-              <div style={{ fontSize: 25, color: "#6a645a" }}>{r.label}</div>
-            </div>
-          ))}
+        <div style={{ fontSize: 30, color: "#a4acc0", marginTop: 28, maxWidth: 820, display: "flex" }}>
+          Practise with AI, review your answers and measure the difference on your next attempt.
         </div>
       </div>
-    ),
+
+      {/* The three rounds, in their real colours: the same escalation the
+            product uses, so the card previews the actual thing. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
+        {[
+          { label: "HR round", color: "#b18aff" },
+          { label: "Technical round", color: "#35c9f5" },
+          { label: "Stress round", color: "#ff7794" },
+        ].map((r) => (
+          <div key={r.label} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 34, height: 3, borderRadius: 999, background: r.color, display: "flex" }} />
+            <div style={{ fontSize: 25, color: "#a4acc0" }}>{r.label}</div>
+          </div>
+        ))}
+      </div>
+    </div>,
     size,
   );
 }

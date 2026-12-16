@@ -1,23 +1,5 @@
 @import "tailwindcss";
 
-/* ═══════════════════════════════════════════════════════════════════════
-   ReflectInterview design system
-   ───────────────────────────────────────────────────────────────────────
-   Governing rule: colour carries meaning or it doesn't appear.
-
-   There are exactly three jobs colour does here --
-     · which interview round you are in (HR / technical / stress),
-     · how a score landed (good / fair / poor),
-     · one accent for things you can interact with.
-   Everything else is ink, surface and space. A decorative gradient with
-   no referent is noise competing with the three signals that matter.
-
-   Every colour is defined on bare :root first and only re-pointed in the
-   opt-in dark block, so nothing can be defined for one scheme and missing
-   in the other. The product ships light; dark is available by setting
-   data-theme="dark" on <html> and is not wired to the OS preference.
-   ═══════════════════════════════════════════════════════════════════════ */
-
 :root {
   /* ── Surfaces & ink ─────────────────────────────────────────────────
      A warm paper ground rather than cool grey. Two reasons, and neither
@@ -132,22 +114,17 @@
   --foreground: var(--ri-text);
 }
 
-/* Dark is opt-in, NOT tied to prefers-color-scheme. The product is
-   designed light: the warm paper ground and the relief it gives the cool
-   accent are the point, and following the OS meant most people never saw
-   it. These values stay defined and maintained so a theme toggle can be
-   added later by setting data-theme="dark" on <html> -- nothing else needs
-   to change for that to work. */
-:root[data-theme="dark"], .interview-room {
-  --ri-page-bg: #101216;
-  --ri-surface: #171a20;
-  --ri-surface-alt: #1c2027;
+/* The public experience and the interview room always use midnight. */
+:root[data-theme="dark"], .interview-room, .landing {
+  --ri-page-bg: #080b16;
+  --ri-surface: #11182b;
+  --ri-surface-alt: #161e34;
   --ri-surface-mute: #21252d;
-  --ri-border: #2a2f39;
-  --ri-border-strong: #3a4150;
-  --ri-text: #e8eaf0;
-  --ri-text-mute: #98a0ae;
-  --ri-track: #272c35;
+  --ri-border: #28314a;
+  --ri-border-strong: #414e70;
+  --ri-text: #f1f3fa;
+  --ri-text-mute: #a4afc8;
+  --ri-track: #26304b;
 
   --ri-grid: rgba(255, 255, 255, 0.045);
   --ri-rule: rgba(255, 255, 255, 0.07);
@@ -161,32 +138,32 @@
   --ri-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
   --ri-shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.45), 0 10px 24px rgba(0, 0, 0, 0.4);
 
-  --ri-accent: #8b9bff;
+  --ri-accent: #b59aff;
   --ri-accent-hover: #a3b0ff;
-  --ri-accent-soft: #1e2340;
+  --ri-accent-soft: #282149;
 
-  --ri-hr: #8b9bff;
-  --ri-tech: #e08b3c;
-  --ri-stress: #f07185;
+  --ri-hr: #b59aff;
+  --ri-tech: #51d3fc;
+  --ri-stress: #ff7794;
 
   --ri-good-bg: #122c1e;
   --ri-good-fg: #86dfa8;
-  --ri-good-line: #35a565;
+  --ri-good-line: #31d6a0;
   --ri-warn-bg: #2e2110;
   --ri-warn-fg: #edb87f;
-  --ri-warn-line: #d4802f;
-  --ri-info-bg: #1e2340;
+  --ri-warn-line: #ffb45e;
+  --ri-info-bg: #282149;
   --ri-info-fg: #b0bcff;
   --ri-info-line: #7386ff;
   --ri-purple-bg: #241d3a;
   --ri-purple-fg: #c2b0f0;
-  --ri-purple-line: #8b73d8;
-  --ri-chip-bg: #242932;
-  --ri-chip-fg: #b6bdcb;
+  --ri-purple-line: #ac8dff;
+  --ri-chip-bg: #202942;
+  --ri-chip-fg: #cbd5ed;
 
-  --ri-series-hr: #6b78ee;
-  --ri-series-tech: #c4650f;
-  --ri-series-stress: #b93cc4;
+  --ri-series-hr: #b18aff;
+  --ri-series-tech: #35c9f5;
+  --ri-series-stress: #ff86a1;
 
   --background: var(--ri-page-bg);
   --foreground: var(--ri-text);
