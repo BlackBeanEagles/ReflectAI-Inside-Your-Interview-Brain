@@ -142,7 +142,7 @@ export default function AtsScorePage() {
         </Card>
 
         {!result && (
-          <div className="document-wait glass">
+          <div className="document-wait paper-panel">
             <ScanSearch size={36} strokeWidth={1.4} />
             <h2 className="ri-title">{loading ? "Checking your résumé…" : "Your match report"}</h2>
             <p className="hint">

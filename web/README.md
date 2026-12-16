@@ -45,11 +45,11 @@ Run npm run check:lock, npx next typegen, npx tsc --noEmit, npx eslint src --max
    regex like `^https://.*\.vercel\.app$`) to `ALLOWED_ORIGINS` /
    `ALLOWED_ORIGIN_REGEX` on the Render backend.
 
-## Midnight Intelligence Studio
+## Editorial interface
 
-The workspace defaults to midnight and remembers the optional light preference. The public introduction and interview room stay dark. The global tokens and utilities are in globals.css, the workspace layout in studio.css and shared midnight surfaces and motion in midnight.css. The public composition uses landing.css. Inter is served locally.
+The app starts in light mode and respects the locally saved theme throughout the homepage, workspace and interview. Shared colour tokens live in globals.css, navigation and controls in studio.css, and application layouts in workspace.css. landing.css styles the introduction. Inter and Source Serif 4 are bundled.
 
-- Studio.tsx provides the shared aurora, limited particle canvas, spotlight, viewport reveals and score ring. The neural illustration is decorative. Its labels open rubric tips. Respect reduced motion and the hero pause control.
-- PracticeSignals reads actual reports, the latest match and the parsed profile. The readiness panel uses the latest original average. It has no hiring prediction. No report means no dial. Multiple sessions enable the trend.
-- AIOrb reads the current practice state. The waveform uses the active MediaRecorder stream with Web Audio. Failure to open the analyser leaves text and recording controls usable. Transcription still requires the configured backend provider.
-- LearningProvider isolates guest and account state. Retry keeps the original round and shows matched excerpts. New words and criterion changes have separate explanations. ProductTour contains labelled screenshots from a local run using the sample profile.
+- Brand.tsx and public/reflect.svg carry the R mark. PrintLoop is a static SVG. The introductory answer study and sample replay are illustrative. ProductTour uses browser captures with sample materials from a local interview.
+- PracticeSignals uses the original session averages. Only skills present in both recent transcripts can be compared. The indicators describe practice and do not predict hiring.
+- AIOrb pairs a small mark with text for the interview state. Web Audio reads the recorder stream. Recording still works if the analyser fails. Transcription needs a configured provider.
+- LearningProvider separates guest and account state. Retry labels differences in wording and shows the rubric changes separately. History and saved sessions depend on account storage.

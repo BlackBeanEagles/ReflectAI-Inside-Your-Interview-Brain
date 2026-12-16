@@ -60,8 +60,8 @@ export function Comparison({ revision: r }: { revision: Revision }) {
         </div>
       </div>
       <p className="hint">
-        Highlights show new wording only. Use the rubric to judge progress. Your original scores stay
-        unchanged.
+        Highlights show new wording only. AI scores can vary. Check the evidence and rubric before judging
+        progress. Your original scores stay unchanged.
       </p>
       {g && movement != null && (
         <p className="goal-change" data-change={Math.sign(movement)}>
@@ -157,7 +157,9 @@ export default function Retry({
       {Object.keys(item.scores).length > 0 && (
         <table className="replay-table">
           {previous && (
-            <caption className="text-left hint mb-2">First attempt in violet · Revision in cyan</caption>
+            <caption className="text-left hint mb-2">
+              Top bar · first attempt. Lower bar · retry, when scored.
+            </caption>
           )}
           <thead>
             <tr>

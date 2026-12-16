@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import { LearningProvider } from "@/lib/learning";
 import "./globals.css";
 import "./studio.css";
-import "./midnight.css";
+import "./workspace.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ResumeProvider } from "@/lib/resume-context";
 import CommandPalette from "@/components/CommandPalette";
@@ -15,6 +15,13 @@ const inter = localFont({
   src: "./fonts/inter-latin-wght-normal.woff2",
   weight: "100 900",
   variable: "--font-inter",
+});
+const serif = localFont({
+  src: [
+    { path: "./fonts/source-serif-4-latin-wght-normal.woff2", weight: "200 900", style: "normal" },
+    { path: "./fonts/source-serif-4-latin-wght-italic.woff2", weight: "200 900", style: "italic" },
+  ],
+  variable: "--font-editorial",
 });
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://reflect-ai-inside-your-interview-br.vercel.app";
 
@@ -37,6 +44,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/reflect.svg", type: "image/svg+xml" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
@@ -60,26 +68,26 @@ export const metadata: Metadata = {
 // if it is put on the latter. This is what paints the Android status bar and
 // the browser chrome once the app is installed.
 export const viewport: Viewport = {
-  themeColor: "#080b16",
-  colorScheme: "dark light",
+  themeColor: "#f5f5ee",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-theme="dark"
+      data-theme="light"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${inter.variable} h-full antialiased`}
+      className={`${inter.variable} ${serif.variable} h-full antialiased`}
     >
       <head>
-        {/* Resolve an explicit light preference before the first paint. */}
+        {/* Resolve an saved dark preference before the first paint. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
               "try{var t=localStorage.getItem('reflectinterview_theme');" +
-              "if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}",
+              "if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}",
           }}
         />
       </head>

@@ -1,8 +1,11 @@
 "use client";
-import { SpotlightCard } from "./Studio";
+import { useTheme } from "@/lib/theme";
+import { Panel } from "./Studio";
 import { useState } from "react";
 import Link from "next/link";
 import {
+  Moon,
+  Sun,
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
@@ -51,13 +54,71 @@ const examples = [
     change: "4 → 8",
   },
 ];
+export function AnswerStudy() {
+  const [retry, setRetry] = useState(false);
+  const sample = examples[0];
+  return (
+    <div className="study" aria-label="Sample answer review" role="group">
+      <article className="manuscript">
+        <div className="byline">
+          <span>
+            <Layers size={16} /> Sample interview
+          </span>{" "}
+          <span>01 / HR</span>
+        </div>
+        <h2>{sample.question}</h2>
+        <div className="study-tabs">
+          <button aria-pressed={!retry} onClick={() => setRetry(false)}>
+            First answer
+          </button>
+          <button aria-pressed={retry} onClick={() => setRetry(true)}>
+            Revision
+          </button>
+        </div>
+        <blockquote aria-live="polite" className="ri-enter" key={String(retry)}>
+          {retry ? (
+            <>
+              {sample.edit} <mark>{sample.end}</mark>
+            </>
+          ) : (
+            <>
+              Our team had a lot of issues with slow page loads. <mark>We worked together</mark> and made the
+              site faster.
+            </>
+          )}
+        </blockquote>
+      </article>
+      <aside className="margin-note" aria-live="polite">
+        <p>
+          <span aria-hidden="true">✳</span> {retry ? "What changed" : "Coach’s note"}
+        </p>
+        {retry
+          ? "Now we know what you changed and how much faster the page loaded."
+          : "What did you do personally? Name one decision and the result."}
+        <button onClick={() => setRetry(!retry)}>
+          {retry ? "See first answer" : "See the revision"}
+          <ArrowRight size={15} />
+        </button>
+      </aside>
+    </div>
+  );
+}
+
 export function Entry() {
   const { user } = useAuth();
+  const { theme, toggle } = useTheme();
   return (
     <div className="entry">
+      <button
+        className="theme-switch"
+        onClick={toggle}
+        aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+      >
+        {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+      </button>
       {!user && <Link href="/login">Log in</Link>}
-      <Link className="action" href="/overview">
-        {user ? "Workspace" : "Get started"} <ArrowRight size={16} />
+      <Link className="workspace-link" href="/overview">
+        Workspace <ArrowRight size={16} />
       </Link>
     </div>
   );
@@ -67,7 +128,7 @@ export function Example() {
   const item = examples[index];
   return (
     <section id="replay" aria-label="Illustrative interview replay">
-      <SpotlightCard className="demo">
+      <Panel className="demo">
         <div className="demo-heading">
           <span className="demo-icon">
             <Layers size={18} />
@@ -132,7 +193,7 @@ export function Example() {
             </div>
           </div>
         </div>
-      </SpotlightCard>
+      </Panel>
     </section>
   );
 }

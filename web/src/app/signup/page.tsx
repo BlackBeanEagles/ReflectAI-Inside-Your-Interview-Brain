@@ -1,4 +1,5 @@
 "use client";
+import { Mark } from "@/components/Brand";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -48,6 +49,9 @@ export default function SignupPage() {
     <div className="min-h-[70vh] flex items-center justify-center">
       <div className="max-w-sm w-full ri-enter">
         <Card>
+          <div className="auth-mark">
+            <Mark />
+          </div>
           <h1 className="text-xl font-bold mb-1">Sign up</h1>
           <p className="text-sm text-ri-text-mute mb-5">
             Optional — everything works fine without an account too.
@@ -59,8 +63,13 @@ export default function SignupPage() {
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <TextField label="Email" value={email} onChange={setEmail} type="email" />
-            <TextField label="Password" value={password} onChange={setPassword} type="password"
-              help="At least 8 characters." />
+            <TextField
+              label="Password"
+              value={password}
+              onChange={setPassword}
+              type="password"
+              help="At least 8 characters."
+            />
             <TextField label="Confirm password" value={confirm} onChange={setConfirm} type="password" />
             <TextField label="Name (optional)" value={name} onChange={setName} />
             <PrimaryButton type="submit" disabled={loading} className="w-full">

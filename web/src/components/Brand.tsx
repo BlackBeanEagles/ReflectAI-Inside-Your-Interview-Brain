@@ -2,19 +2,8 @@ import Link from "next/link";
 
 export function Mark() {
   return (
-    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
-      {[0, 45, 90, 135].map((angle) => (
-        <ellipse
-          key={angle}
-          cx="18"
-          cy="18"
-          rx="6.9"
-          ry="16.4"
-          stroke="currentColor"
-          strokeWidth="2.1"
-          transform={"rotate(" + angle + " 18 18)"}
-        />
-      ))}
+    <svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+      <path d="M2 12C2 5.9 6.9 1 13 1H21.5C28.4 1 34 6.6 34 13.5C34 18.4 31.2 22.6 26.8 24.8L34.7 35H24.2L11.4 18H21.5A4.5 4.5 0 1 0 21.5 9H13A3 3 0 0 0 10 12V25C10 30 6.7 34.1 2 35Z" />
     </svg>
   );
 }

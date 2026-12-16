@@ -1,41 +1,74 @@
 import Link from "next/link";
-import ProductTour from "@/components/ProductTour";
 import { redirect } from "next/navigation";
 import {
-  AudioLines,
-  Check,
-  ChartNoAxesCombined,
-  RotateCcw,
-  ArrowUpRight,
   ArrowRight,
-  CirclePlay,
-  FileScan,
+  ArrowUpRight,
+  FileText,
   MessagesSquare,
+  ScanText,
+  PencilLine,
   Repeat2,
   Plus,
 } from "lucide-react";
-import { SectionReveal, SpotlightCard } from "@/components/Studio";
-import { NeuralField } from "@/components/NeuralField";
+import { SectionReveal } from "@/components/Studio";
 import { Brand } from "@/components/Brand";
-import { Example, Entry } from "@/components/Example";
+import { AnswerStudy, Example, Entry } from "@/components/Example";
+import ProductTour from "@/components/ProductTour";
+import { PrintLoop } from "@/components/PrintLoop";
 import "./landing.css";
 
 const steps = [
   {
-    icon: FileScan,
-    title: "Bring a real project",
-    text: "Paste your résumé or try a sample. Add a job description to find the skills you’ll need to explain.",
+    icon: FileText,
+    title: "Share your profile",
+    body: "Add a résumé, choose a role and paste a job description if you have one.",
   },
   {
     icon: MessagesSquare,
-    title: "Talk it through",
-    text: "Type or record a response. Start with behavioural questions, then explain your technical choices as the difficulty adapts.",
+    title: "Take the interview",
+    body: "Speak or type your answers to a recruiter, a technical lead or a rapid-fire coach.",
+  },
+  {
+    icon: ScanText,
+    title: "Read your answers",
+    body: "Look for patterns in how you structure a story or explain a technical choice.",
+  },
+  {
+    icon: PencilLine,
+    title: "Find the gap",
+    body: "Use feedback and excerpts from your answer to pick one thing to change.",
   },
   {
     icon: Repeat2,
-    title: "Rework one answer",
-    text: "Find the weakest part of your answer, try a different approach and check whether that skill improved. Take it into the next session.",
+    title: "Retry and compare",
+    body: "Answer the same question again. Compare the wording and the scores side by side.",
   },
+];
+const details = [
+  [
+    "A role to aim for",
+    "Add a job posting to help the interviewer choose what to ask about your experience.",
+  ],
+  [
+    "Different interviewers",
+    "Move from a recruiter’s behavioural questions to a technical discussion. A pressure round can ask for shorter, more direct answers.",
+  ],
+  [
+    "Questions that adapt",
+    "The interviewer adjusts difficulty as the session unfolds and can follow up on earlier answers.",
+  ],
+  [
+    "Feedback you can check",
+    "Read the original answer beside the evaluation. When the model supplies a matching quote, you can see the words behind the feedback.",
+  ],
+  [
+    "Patterns across answers",
+    "Do you jump from the problem to the result? Compare structure, clarity and depth across the answers assessed on each skill.",
+  ],
+  [
+    "A second attempt",
+    "Keep the original report, retry one question and take a practice goal into your next session.",
+  ],
 ];
 const questions = [
   [
@@ -62,138 +95,167 @@ const questions = [
 export default async function Landing({ searchParams }: { searchParams: Promise<{ reset_token?: string }> }) {
   const { reset_token } = await searchParams;
   if (reset_token) redirect("/reset-password?token=" + encodeURIComponent(reset_token));
+
   return (
     <div className="landing">
       <header className="mast">
         <Brand />
         <nav aria-label="About ReflectAI">
+          <a href="#why">Why ReflectAI</a>
           <a href="#how">How it works</a>
           <a href="#preview">Product tour</a>
-          <a href="#replay">Replay studio</a>
           <a href="#faq">FAQ</a>
         </nav>
         <Entry />
       </header>
       <section className="intro">
-        <NeuralField />
         <div className="lead">
-          <div className="hero-kicker">
-            <span>
-              <AudioLines size={16} />
-            </span>
-            AI interview coach
-          </div>
+          <p className="kicker">AI interview practice</p>
           <h1>
             Inside your
             <br />
-            <em>interview brain.</em>
+            interview <em>brain.</em>
           </h1>
-          <p>
-            Practise with an adaptive AI interviewer. Find the gaps in your answers, retry the hard questions
-            and see exactly what improved.
+          <p className="subtitle">
+            Turn your résumé into a mock interview. Find the gaps in your answers, try again and see what
+            changed.
           </p>
-          <div className="hero-actions">
+          <div className="hero-links">
             <Link href="/practice" className="action">
               Start practising <ArrowRight size={18} />
             </Link>
-            <a href="#replay" className="quiet-action">
-              <CirclePlay size={18} />
-              Explore a replay
+            <a href="#replay">
+              Explore a replay <ArrowUpRight size={16} />
             </a>
           </div>
-          <div className="assurances">
-            <Check size={15} /> No sign-up required <i /> <Check size={15} /> Voice or text
-          </div>
+          <p className="fineprint">
+            No sign-up required <span>·</span> Voice or text
+          </p>
+        </div>
+        <div className="plate">
+          <PrintLoop />
+          <AnswerStudy />
         </div>
       </section>
-      <SpotlightCard className="tour-strip">
-        {[
-          {
-            icon: MessagesSquare,
-            title: "Adaptive interviews",
-            body: "Questions that follow your experience.",
-            to: "/practice",
-          },
-          {
-            icon: ChartNoAxesCombined,
-            title: "Answer insights",
-            body: "Feedback tied to your own words.",
-            to: "#preview",
-          },
-          {
-            icon: RotateCcw,
-            title: "Replay studio",
-            body: "Retry, compare and track progress.",
-            to: "#replay",
-          },
-        ].map(({ icon: Icon, title, body, to }) => (
-          <Link href={to} key={title}>
-            <span className="feature-icon">
-              <Icon size={23} strokeWidth={1.75} />
-            </span>
-            <span>
-              <strong>{title}</strong>
-              <small>{body}</small>
-            </span>
-            <ArrowUpRight className="feature-arrow" size={16} />
-          </Link>
-        ))}
-      </SpotlightCard>
       <SectionReveal>
-        <section id="how" className="home-section">
-          <p className="ri-eyebrow">How it works</p>
-          <h2 className="editorial">A practice loop built around you.</h2>
-          <div className="step-grid">
-            {steps.map(({ icon: Icon, title, text }) => (
-              <SpotlightCard key={title}>
-                <Icon size={24} strokeWidth={1.6} />
+        <section className="vision landing-row" id="why">
+          <div>
+            <p className="kicker">Why we built ReflectAI</p>
+            <h2>
+              The problem isn’t a lack of preparation. <em>It’s a lack of understanding.</em>
+            </h2>
+          </div>
+          <div>
+            <p>
+              You can practise the same story ten times and still leave out the part an interviewer cares
+              about. What did you decide? What changed because of it?
+            </p>
+            <p>
+              We built ReflectAI so you can hear your answer the way someone else might. Spot a habit, try a
+              different explanation and see what got clearer.
+            </p>
+          </div>
+        </section>
+      </SectionReveal>
+      <SectionReveal>
+        <section id="how" className="landing-row">
+          <p className="kicker">How it works</p>
+          <h2>
+            From first draft to <em>second take.</em>
+          </h2>
+          <ol className="journey">
+            {steps.map(({ title, body, icon: Icon }, i) => (
+              <li key={title}>
+                <div>
+                  <Icon size={21} strokeWidth={1.65} />
+                  <span>0{i + 1}</span>
+                </div>
                 <h3>{title}</h3>
-                <p>{text}</p>
-              </SpotlightCard>
+                <p>{body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </SectionReveal>
+      <SectionReveal className="landing-row">
+        <ProductTour />
+      </SectionReveal>
+      <SectionReveal>
+        <section className="landing-row differences">
+          <div>
+            <p className="kicker">In the details</p>
+            <h2>
+              Practice that <em>listens.</em>
+            </h2>
+          </div>
+          <div>
+            {details.map(([name, body]) => (
+              <div key={name}>
+                <h3>{name}</h3>
+                <p>{body}</p>
+              </div>
             ))}
           </div>
         </section>
       </SectionReveal>
-      <SectionReveal className="home-section">
-        <ProductTour />
+      <SectionReveal>
+        <section className="landing-row laboratory">
+          <div>
+            <p className="kicker">The improvement loop</p>
+            <h2>
+              One question.
+              <br />
+              <em>Two answers.</em>
+            </h2>
+            <ol>
+              {[
+                "Give your first answer",
+                "Read the AI feedback",
+                "Identify the gap",
+                "Revise your answer",
+                "Compare the attempts",
+              ].map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ol>
+            <p className="hint">
+              These examples are illustrative. Scores can vary between attempts. Check the reasoning behind
+              each change.
+            </p>
+          </div>
+          <Example />
+        </section>
       </SectionReveal>
-      <SectionReveal className="home-section showcase">
-        <div className="trust">
-          <h2 className="editorial">See the evidence behind each score.</h2>
-          <p>
-            Review your own words alongside the AI’s feedback. Job match uses weighted résumé checks. Optional
-            AI commentary stays separate. A retry leaves your original report intact.
-          </p>
-        </div>
-        <Example />
-      </SectionReveal>
-      <section id="faq" className="home-section faq">
-        <h2 className="editorial">Questions, answered.</h2>
+      <section className="landing-row faq" id="faq">
+        <h2>
+          Questions, <em>answered.</em>
+        </h2>
         <div>
-          {questions.map(([q, a]) => (
+          {questions.map(([q, answer]) => (
             <details key={q}>
               <summary>
                 {q}
                 <Plus size={18} />
               </summary>
-              <p>{a}</p>
+              <p>{answer}</p>
             </details>
           ))}
         </div>
       </section>
-      <div className="final-invite">
-        <h2 className="editorial">Ready for your next question?</h2>
+      <section className="final-invite">
+        <h2>
+          Your next interview can be <em>better than your last.</em>
+        </h2>
         <Link href="/practice" className="action">
-          Start practising <ArrowRight size={16} />
+          Start practising <ArrowRight size={17} />
         </Link>
-      </div>
+      </section>
       <footer className="mast">
         <Brand />
         <Link href="/overview">Workspace</Link>
         <Link href="/account">Account</Link>
-        <Link href="/practice" className="inline-action">
-          Start practising <ArrowRight size={16} />
-        </Link>
+        <Link href="/history">History</Link>
+        <a href="#how">How it works</a>
       </footer>
     </div>
   );

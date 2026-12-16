@@ -1,12 +1,7 @@
 import { ImageResponse } from "next/og";
+import { Mark } from "@/components/Brand";
 
-// Generated at build time rather than shipped as a binary asset, so the card
-// can't drift out of sync with the product's copy the way a hand-exported PNG
-// does. Satori (what ImageResponse runs on) supports a flexbox subset only:
-// every element with more than one child needs an explicit display:flex, and
-// there is no Tailwind here — inline styles only.
-
-export const alt = "ReflectAI — practice the interview before it counts";
+export const alt = "ReflectAI — Inside your interview brain.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -14,59 +9,37 @@ export default function Image() {
   return new ImageResponse(
     <div
       style={{
-        width: "100%",
         height: "100%",
+        width: "100%",
         display: "flex",
         flexDirection: "column",
-        justifyContent: "space-between",
-        background: "#080b16",
-        padding: 80,
+        background: "#F5F5EE",
+        color: "#29252D",
+        padding: "74px 90px",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div
-          style={{
-            width: 10,
-            height: 10,
-            borderRadius: 999,
-            background: "#b18aff",
-            display: "flex",
-          }}
-        />
-        <div style={{ fontSize: 26, color: "#a4acc0", letterSpacing: 2 }}>ReflectAI</div>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        <div
-          style={{
-            fontSize: 82,
-            lineHeight: 1.05,
-            color: "#f1f3fa",
-            letterSpacing: -2.5,
-            maxWidth: 900,
-            display: "flex",
-          }}
-        >
-          Inside your interview brain.
+      <div
+        style={{ display: "flex", alignItems: "center", fontSize: 42, fontWeight: 700, letterSpacing: -2 }}
+      >
+        <div style={{ display: "flex", width: 50, height: 50, marginRight: 14, color: "#7554a8" }}>
+          <Mark />
         </div>
-        <div style={{ fontSize: 30, color: "#a4acc0", marginTop: 28, maxWidth: 820, display: "flex" }}>
-          Practise with AI, review your answers and measure the difference on your next attempt.
-        </div>
+        ReflectAI
       </div>
-
-      {/* The three rounds, in their real colours: the same escalation the
-            product uses, so the card previews the actual thing. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
-        {[
-          { label: "HR round", color: "#b18aff" },
-          { label: "Technical round", color: "#35c9f5" },
-          { label: "Stress round", color: "#ff7794" },
-        ].map((r) => (
-          <div key={r.label} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ width: 34, height: 3, borderRadius: 999, background: r.color, display: "flex" }} />
-            <div style={{ fontSize: 25, color: "#a4acc0" }}>{r.label}</div>
-          </div>
-        ))}
+      <div
+        style={{
+          display: "flex",
+          fontSize: 104,
+          letterSpacing: -6,
+          flexDirection: "column",
+          marginTop: 73,
+          lineHeight: 1.04,
+        }}
+      >
+        Inside your <span style={{ color: "#7554a8" }}>interview brain.</span>
+      </div>
+      <div style={{ display: "flex", fontSize: 32, marginTop: 66 }}>
+        Practise an interview. Review your answers. Try again.
       </div>
     </div>,
     size,

@@ -11,6 +11,7 @@
 // global `prefers-reduced-motion` block in globals.css switches the rest off
 // at once rather than each component checking for itself.
 
+import { Mark } from "./Brand";
 import type { CSSProperties } from "react";
 import { useSlowRequest } from "@/lib/hooks";
 
@@ -328,10 +329,9 @@ export function Alert({ kind, children }: { kind: "error" | "success" | "info"; 
 export function Spinner({ label }: { label?: string }) {
   return (
     <div role="status" className="flex items-center gap-2.5 text-sm text-ri-text-mute">
-      <span
-        aria-hidden
-        className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ri-border border-t-ri-accent"
-      />
+      <span className="loading-mark">
+        <Mark />
+      </span>
       {label}
     </div>
   );

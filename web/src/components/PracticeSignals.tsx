@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { History, Activity, ArrowUpRight, ChartNoAxesCombined, FileCheck2 } from "lucide-react";
-import { SpotlightCard, ReadinessRing } from "./Studio";
+import { Panel, ReadinessRing } from "./Studio";
 import { practiceStats, label, signed } from "@/lib/rubric";
 import type { TranscriptItem, UserReportItem, ATSScoreResponse, CleanedResume } from "@/lib/types";
 
@@ -29,6 +29,34 @@ export function SkillBars({ items }: { items: TranscriptItem[] }) {
     </div>
   );
 }
+export function SkillChange({ first, last }: { first: TranscriptItem[]; last: TranscriptItem[] }) {
+  const prior = new Map(practiceStats(first).map(({ key, mean }) => [key, mean]));
+  const shared = practiceStats(last).filter(({ key }) => prior.has(key));
+  if (!shared.length) return null;
+  return (
+    <div className="skill-change">
+      <h3 className="ri-title text-sm">Last two interviews</h3>
+      <p className="hint">
+        Only skills scored in both sessions appear here. Questions and AI scoring can vary.
+      </p>
+      <ul>
+        {shared.map(({ key, mean }) => {
+          const before = prior.get(key)!;
+          const delta = Number((mean - before).toFixed(1));
+          return (
+            <li key={key}>
+              <span>{label(key)}</span>{" "}
+              <span>
+                {before.toFixed(1)} → {mean.toFixed(1)}
+              </span>
+              <b data-change={Math.sign(delta)}>{delta === 0 ? "No change" : signed(delta)}</b>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 function Trend({ reports }: { reports: UserReportItem[] }) {
   const scores = reports
     .slice(0, 10)
@@ -49,7 +77,7 @@ function Trend({ reports }: { reports: UserReportItem[] }) {
         <polyline
           fill="none"
           points={points.join(" ")}
-          stroke="var(--ri-tech)"
+          stroke="var(--ri-accent)"
           strokeWidth="2"
           strokeLinejoin="round"
         />
@@ -59,7 +87,7 @@ function Trend({ reports }: { reports: UserReportItem[] }) {
             cy={y}
             r="3"
             fill="var(--ri-surface)"
-            stroke="var(--ri-tech)"
+            stroke="var(--ri-accent)"
             strokeWidth="2"
             key={i}
           >
@@ -87,7 +115,7 @@ export function PracticeSignals({
   const items = reports.flatMap((r) => r.report.transcript ?? []);
   return (
     <div className="signals ri-stagger">
-      <SpotlightCard className="signal">
+      <Panel className="signal">
         <h2>
           <Activity />
           Interview readiness
@@ -120,8 +148,8 @@ export function PracticeSignals({
           {latest ? "Latest report" : "Start an interview"}
           <ArrowUpRight size={15} />
         </Link>
-      </SpotlightCard>
-      <SpotlightCard className="signal">
+      </Panel>
+      <Panel className="signal">
         <h2>
           <FileCheck2 />
           Résumé readiness
@@ -157,8 +185,8 @@ export function PracticeSignals({
           {match || profile ? "Open job match" : "Review résumé"}
           <ArrowUpRight size={15} />
         </Link>
-      </SpotlightCard>
-      <SpotlightCard className="signal">
+      </Panel>
+      <Panel className="signal">
         <h2>
           <History />
           Recent sessions
@@ -198,16 +226,19 @@ export function PracticeSignals({
           {latest ? "All reports" : "Explore sample replay"}
           <ArrowUpRight size={15} />
         </Link>
-      </SpotlightCard>
+      </Panel>
       {items.some((item) => Object.keys(item.scores).length > 0) && (
-        <SpotlightCard className="signal all-skills">
+        <Panel className="signal all-skills">
           <h2>
             <ChartNoAxesCombined />
             Skill performance
           </h2>
           <p className="hint">Mean score out of 10 across available transcripts, excluding retries.</p>
           <SkillBars items={items} />
-        </SpotlightCard>
+          {previous && latest && (
+            <SkillChange first={previous.transcript ?? []} last={latest.transcript ?? []} />
+          )}
+        </Panel>
       )}
     </div>
   );

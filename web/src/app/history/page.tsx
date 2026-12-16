@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { friendlyError, usePageTitle } from "@/lib/hooks";
 import { Alert, Card, SecondaryButton, Spinner, scoreColor } from "@/components/ui";
 import type { UserReportItem } from "@/lib/types";
-import { AuroraBackground, SpotlightCard } from "@/components/Studio";
+import { Panel } from "@/components/Studio";
 import ReportView from "@/components/ReportView";
 import RoundPath from "@/components/RoundPath";
 import ScoreTrendChart from "@/components/ScoreTrendChart";
@@ -90,8 +90,7 @@ export default function HistoryPage() {
           </p>
         </div>
 
-        <SpotlightCard className="archive-intro p-6 overflow-hidden">
-          <AuroraBackground />
+        <Panel className="archive-intro p-6 overflow-hidden">
           <p className="ri-eyebrow">What appears here</p>
           <ul className="mt-3 space-y-2 text-sm text-ri-text-mute">
             <li>A trend line of overall, HR, technical and stress scores, session by session.</li>
@@ -119,7 +118,7 @@ export default function HistoryPage() {
             History needs an account, and a session only appears if you ticked the save option when starting
             it. Everything else in the app works without logging in.
           </p>
-        </SpotlightCard>
+        </Panel>
       </div>
     );
   }

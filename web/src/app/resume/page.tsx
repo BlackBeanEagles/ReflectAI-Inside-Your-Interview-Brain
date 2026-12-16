@@ -172,7 +172,7 @@ export default function ResumeAnalysisPage() {
         </Card>
 
         {!cleaned && (
-          <div className="document-wait glass">
+          <div className="document-wait paper-panel">
             <FileSearch size={36} strokeWidth={1.4} />
             {loading ? (
               <Spinner label="Parsing resume…" />

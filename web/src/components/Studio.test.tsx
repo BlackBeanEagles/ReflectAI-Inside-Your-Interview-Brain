@@ -1,7 +1,8 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ReadinessRing } from "./Studio";
-import { PracticeSignals, SkillBars } from "./PracticeSignals";
+import { AnswerStudy } from "./Example";
+import { PracticeSignals, SkillBars, SkillChange } from "./PracticeSignals";
 import { InterviewStatus } from "./AIOrb";
 import ProductTour from "./ProductTour";
 
@@ -52,4 +53,26 @@ it("lets the user navigate the sample tour without changing their workspace", ()
   fireEvent.click(report);
   expect(report).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText("Sample session · Report")).toBeVisible();
+});
+
+it("compares only shared criteria across two scored sessions", () => {
+  const entry = { answer: "One", question: "Q", round: "technical", feedback: {}, final_score: 5 };
+  const { rerender } = render(
+    <SkillChange
+      first={[{ ...entry, scores: { depth: 4, clarity: 6 } }]}
+      last={[{ ...entry, scores: { depth: 7 } }]}
+    />,
+  );
+  expect(screen.queryByText("Clarity")).toBeNull();
+  expect(screen.getByText("+3.0")).toBeVisible();
+  rerender(<SkillChange first={[]} last={[{ ...entry, scores: { depth: 7 } }]} />);
+  expect(screen.queryByText("Last two interviews")).toBeNull();
+});
+it("lets visitors return to the initial sample after reviewing a revision", () => {
+  render(<AnswerStudy />);
+  fireEvent.click(screen.getByRole("button", { name: "See the revision" }));
+  expect(screen.getByRole("button", { name: "Revision" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/4.2 to 1.8 seconds/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "First answer" }));
+  expect(screen.getByText("We worked together")).toBeVisible();
 });

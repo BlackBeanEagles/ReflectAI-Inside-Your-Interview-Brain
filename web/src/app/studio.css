@@ -1,18 +1,3 @@
-/* ReflectAI shared workspace and public surfaces */
-:root {
-  --ri-border: #e6e5e1;
-  --ri-border-strong: #cccac4;
-  --ri-text-mute: #666461;
-  --ri-accent: #5046dd;
-  --ri-accent-soft: #eeecfd;
-  --ri-surface-alt: #f7f6f3;
-  --ri-shadow: 0 2px 4px #24204004, 0 1px 2px #24204007;
-  --rail: 232px;
-  --measure: 1136px;
-}
-body::before {
-  content: none;
-}
 button:enabled,
 summary,
 select {
@@ -41,16 +26,6 @@ select {
 }
 #main > .max-w-2xl {
   max-width: 46rem !important;
-}
-.ri-display,
-.editorial {
-  font-family: var(--font-sans);
-  font-weight: 630;
-  letter-spacing: -0.048em;
-  line-height: 1.1;
-}
-h1.ri-display {
-  font-size: clamp(34px, 3.3vw, 48px);
 }
 .ri-eyebrow {
   font-size: 11px;
@@ -92,7 +67,7 @@ h1.ri-display {
 .action,
 .interview-room button.bg-ri-accent,
 [data-theme="dark"] button.bg-ri-accent {
-  background: #5046dd;
+  background: #7554a8;
   color: white;
   box-shadow:
     inset 0 1px 1px #ffffff30,
@@ -101,7 +76,7 @@ h1.ri-display {
 .action:hover,
 .interview-room button.bg-ri-accent:hover,
 [data-theme="dark"] button.bg-ri-accent:hover {
-  background: #4037bf;
+  background: #62418f;
 }
 .quiet-action {
   border: 1px solid var(--ri-border-strong);
@@ -257,8 +232,8 @@ h1.ri-display {
   line-height: 1.65;
 }
 .answer-pair > div + div {
-  background: color-mix(in srgb, var(--ri-good-bg) 55%, var(--ri-surface));
-  border-color: color-mix(in srgb, var(--ri-good-line) 25%, var(--ri-border));
+  background: color-mix(in srgb, var(--ri-accent-soft) 34%, var(--ri-surface));
+  border-color: var(--ri-border);
 }
 mark.evidence {
   background: var(--ri-good-bg);
@@ -266,7 +241,7 @@ mark.evidence {
   box-shadow: inset 0 -2px color-mix(in srgb, var(--ri-good-line) 40%, transparent);
 }
 body:has(.interview-room) {
-  background: #101216;
+  background: var(--ri-page-bg);
 }
 body:has(.interview-room) :is(.rail, .mobile-bar) {
   display: none;
@@ -277,7 +252,7 @@ body #main:has(.interview-room) {
 }
 #main > .interview-room {
   max-width: 840px !important;
-  color-scheme: dark;
+
   color: var(--ri-text);
 }
 .interview-room .rounded-ri-card {
@@ -285,7 +260,7 @@ body #main:has(.interview-room) {
   border-radius: 16px;
 }
 .interview-room textarea {
-  background: #101216;
+  background: var(--ri-page-bg);
   padding: 16px;
   line-height: 1.7;
 }
@@ -300,8 +275,7 @@ body #main:has(.interview-room) {
 .interview-room .brand svg {
   width: 27px;
 }
-.interview-room .brand,
-.interview-room button {
+.interview-room .brand {
   color: inherit;
 }
 .interview-room .ri-focus:focus-visible {

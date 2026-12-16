@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { Mark } from "./Brand";
 import { Timer } from "lucide-react";
 
 export type OrbState = "idle" | "listening" | "processing" | "responding" | "error";
@@ -13,37 +14,9 @@ const status: Record<OrbState, string> = {
 };
 
 export const AIOrb = memo(function AIOrb({ state }: { state: OrbState }) {
-  const id = useId();
   return (
     <div className="orb" data-state={state} aria-hidden="true">
-      <div className="orb-skin">
-        <svg viewBox="0 0 160 160" fill="none">
-          <defs>
-            <linearGradient id={id} x1="0" x2="1" y1="0" y2="0.6">
-              <stop stopColor="#f2d7ff" />
-              <stop offset=".28" stopColor="#ab72ff" />
-              <stop offset=".61" stopColor="#527fff" />
-              <stop offset=".9" stopColor="#38eaff" />
-              <stop offset="1" stopColor="#d8ffff" />
-            </linearGradient>
-          </defs>
-          {[0, 1].map((group) => (
-            <g key={group} stroke={"url(#" + id + ")"} className={"filament loop-" + group}>
-              {Array.from({ length: 24 }, (_, i) => {
-                const t = i / 23;
-                return (
-                  <path
-                    key={i}
-                    opacity={0.42 + 0.44 * t}
-                    strokeWidth=".8"
-                    d={`M3 83 C 18 ${16 + 40 * t}, ${43 + 44 * t} ${140 - 145 * t}, 89 ${70 - 23 * t} S 151 ${80 - 60 * t}, 157 81 C 132 ${167 - 95 * t}, 95 ${43 + 128 * t}, 60 ${109 + 10 * t} S 13 ${110 - 68 * t}, 3 83 Z`}
-                  />
-                );
-              })}
-            </g>
-          ))}
-        </svg>
-      </div>
+      <Mark />
     </div>
   );
 });
@@ -110,6 +83,7 @@ export function AudioWaveform({ stream }: { stream: MediaStream }) {
         await audio.resume();
         if (cancelled || audio.state !== "running") return;
         setAvailable(true);
+        const ink = getComputedStyle(canvas).color;
         const reduced = matchMedia("(prefers-reduced-motion: reduce)");
         let last = 0;
         const render = (now: number) => {
@@ -119,7 +93,7 @@ export function AudioWaveform({ stream }: { stream: MediaStream }) {
           last = now;
           analyser.getByteTimeDomainData(data);
           context.clearRect(0, 0, canvas.width, canvas.height);
-          context.strokeStyle = "#59e5ec";
+          context.strokeStyle = ink;
           context.lineCap = "round";
           context.lineWidth = 3;
           context.beginPath();

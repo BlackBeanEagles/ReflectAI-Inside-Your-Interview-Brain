@@ -1109,7 +1109,7 @@ function InterviewSessionInner() {
                 </PrimaryButton>
               </Card>
             ) : currentQuestion ? (
-              <Card key={count} className="ri-enter question-card glow-frame">
+              <Card key={count} className="ri-enter question-card">
                 <div className="question-stage">
                   {orb}
                   <div>

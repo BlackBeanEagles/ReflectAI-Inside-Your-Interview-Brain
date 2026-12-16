@@ -13,7 +13,7 @@
  * broken when the user is on the tube.
  */
 
-const CACHE = "reflectinterview-offline-v1";
+const CACHE = "reflectinterview-offline-v2";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {

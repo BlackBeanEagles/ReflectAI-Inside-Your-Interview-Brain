@@ -11,8 +11,8 @@ import {
   Target,
 } from "lucide-react";
 import { PracticeSignals } from "@/components/PracticeSignals";
-import { AuroraBackground, SpotlightCard } from "@/components/Studio";
-import { AIOrb } from "@/components/AIOrb";
+import { Panel } from "@/components/Studio";
+import { PrintLoop } from "@/components/PrintLoop";
 import { useAuth } from "@/lib/auth-context";
 import { useLearning } from "@/lib/learning";
 import { usePageTitle } from "@/lib/hooks";
@@ -33,7 +33,7 @@ export default function Overview() {
   const value = g && revision && revision.result.new_scores?.[g.key];
   if (loading || w.pending) return <Spinner label="Opening your workspace…" />;
   return (
-    <div className="space-y-7">
+    <div className="overview space-y-7">
       <div>
         <p className="ri-eyebrow mb-2">Overview</p>
         <h1 className="ri-display">
@@ -43,8 +43,7 @@ export default function Overview() {
       {w.unavailable && (
         <Alert kind="error">Saved history is unavailable. You can still practise here.</Alert>
       )}
-      <SpotlightCard className="goal-banner glow-frame">
-        <AuroraBackground />
+      <Panel className="goal-banner">
         <div className="space-y-4">
           <p className="ri-eyebrow flex items-center gap-2">
             <Target size={16} />
@@ -57,8 +56,7 @@ export default function Overview() {
             <>
               <p>{next.tip}</p>
               <p className="hint">
-                The target comes from a low rubric score in your practice. The next interviewer will use this
-                focus unless you turn it off.
+                A lower score on this skill made it your next focus. You can change this during setup.
               </p>
             </>
           ) : (
@@ -80,9 +78,10 @@ export default function Overview() {
           </div>
         </div>
         <div className="goal-symbol">
-          <AIOrb state="idle" />
+          <PrintLoop />
         </div>
-      </SpotlightCard>
+      </Panel>
+      <h2 className="editorial text-2xl">Your progress</h2>
       <PracticeSignals reports={reports} profile={profile} match={match} />
       {w.memory && (
         <div className="flex flex-wrap gap-3 items-center justify-between">

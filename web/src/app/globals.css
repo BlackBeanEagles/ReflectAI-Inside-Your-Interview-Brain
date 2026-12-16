@@ -1,280 +1,99 @@
 @import "tailwindcss";
 
 :root {
-  /* ── Surfaces & ink ─────────────────────────────────────────────────
-     A warm paper ground rather than cool grey. Two reasons, and neither
-     is taste for its own sake:
-
-     · Cool grey (#f7f8fb and friends) is the default every UI kit ships,
-       so it reads as un-designed. A warm ground is an actual decision and
-       costs nothing.
-     · The accent is a cool indigo and the score colours run green through
-       amber to rose. Warm paper puts the cool accent in relief and lets
-       the warm score colours sit down instead of vibrating, which is what
-       they do against a blue-grey.
-
-     Cards stay pure white so they lift off the page without needing a
-     heavy shadow to prove it. */
-  --ri-page-bg: #faf9f6;
-  --ri-surface: #ffffff;
-  --ri-surface-alt: #f4f2ec;
-  --ri-surface-mute: #eeebe3;
-  --ri-border: #e6e1d7;
-  --ri-border-strong: #d2cabb;
-  --ri-text: #1c1a17;
-  --ri-text-mute: #6a645a;
-  --ri-track: #eae6dc;
-
-  /* Shape and motion as tokens, not per-component Tailwind classes. This is
-     what lets the stress round be a different ROOM rather than a re-skin:
-     one selector overrides these and every card, control and field follows.
-     Hardcoding rounded-xl on each component would mean the two rooms drift
-     apart the moment anyone adds a third. */
-  --ri-radius-card: 0.75rem;
-  --ri-radius-control: 0.5rem;
-  --ri-leading: 1.6;
-  --ri-motion: 260ms;
+  color-scheme: light;
+  --rail: 230px;
+  --measure: 1136px;
+  --gap: clamp(16px, 1.6vw, 24px);
+  --panel: clamp(18px, 2vw, 30px);
+  --ease: cubic-bezier(0.2, 0.85, 0.3, 1);
+  --ri-page-bg: #f5f5ee;
+  --ri-surface: #fff;
+  --ri-surface-alt: #efedf3;
+  --ri-surface-mute: #ebe9e5;
+  --ri-border: #e1dee3;
+  --ri-border-strong: #c4bfca;
+  --ri-text: #29252d;
+  --ri-text-mute: #686270;
+  --ri-track: #e8e4ec;
+  --ri-radius-card: 12px;
+  --ri-radius-control: 8px;
+  --ri-leading: 1.65;
+  --ri-motion: 220ms;
   --ri-motion-fast: 150ms;
-
-  /* Page texture. A dot grid and one soft wash behind the top of the
-     document -- the two ways to give a ground depth without inventing
-     something for the eye to look at. Both are near-threshold on purpose:
-     you should notice the page has a surface, not notice a pattern. */
-  --ri-grid: rgba(28, 26, 23, 0.07);
-
-  /* The notepad. An interview is, concretely, someone writing things down
-     about you while you talk -- so the surfaces that carry a spoken
-     question are ruled paper with a margin rule, rather than another
-     plain card. Drawn with gradients, so there is no image to load, it
-     recolours with the theme, and it costs nothing at any size.
-     --ri-rule-step must equal the line-height of the text sitting on it
-     or the words drift off the lines. */
-  --ri-rule: rgba(28, 26, 23, 0.075);
-  --ri-rule-margin: rgba(179, 34, 63, 0.28);
+  --ri-rule: #29252d12;
+  --ri-rule-margin: #7554a843;
   --ri-rule-step: 1.75rem;
-  --ri-grid-size: 22px;
-  --ri-wash: color-mix(in srgb, var(--ri-accent) 16%, transparent);
-  --ri-wash-2: color-mix(in srgb, var(--ri-tech) 11%, transparent);
-  --ri-grain: 0.05;
-  --ri-vignette: rgba(74, 62, 40, 0.05);
-
-  /* Warm-tinted shadows. A neutral-black shadow over a warm ground reads
-     as a grey smudge; tinting it to the ground keeps it looking like
-     shade rather than dirt. */
-  --ri-shadow: 0 1px 2px rgba(60, 50, 35, 0.05), 0 1px 3px rgba(60, 50, 35, 0.04);
-  --ri-shadow-lift: 0 2px 4px rgba(60, 50, 35, 0.06), 0 8px 20px rgba(60, 50, 35, 0.09);
-
-  /* ── The one accent ── */
-  --ri-accent: #4f46e5;
-  --ri-accent-hover: #4338ca;
-  --ri-accent-soft: #eeecfd;
-
-  /* ── Round identity ─────────────────────────────────────────────────
-     The interview escalates HR -> technical -> stress, so the hues warm
-     as it does. This is the one place a colour progression does real
-     work: you can tell which round you are in without reading the badge.
-     All three clear 4.5:1 on white, so they are safe as label text and
-     not only as decoration. */
-  --ri-hr: #4f46e5;
-  --ri-tech: #a2570a;
-  --ri-stress: #b3223f;
-
-  /* ── Score bands & message kinds ────────────────────────────────────
-     Tints are warm-shifted to sit on the paper ground; the line colours
-     are the ones that carry meaning and all clear 4.5:1 on white. */
-  --ri-good-bg: #edf7ee;
-  --ri-good-fg: #14532d;
-  --ri-good-line: #15803d;
+  --ri-shadow: 0 2px 3px #33253c06;
+  --ri-shadow-lift: 0 3px 10px #33253c0e;
+  --ri-accent: #7554a8;
+  --ri-accent-hover: #62418f;
+  --ri-accent-soft: #ede6f6;
+  --ri-hr: #694b99;
+  --ri-tech: #815417;
+  --ri-stress: #a33f42;
+  --ri-good-bg: #ecf5ee;
+  --ri-good-fg: #21583d;
+  --ri-good-line: #327451;
   --ri-warn-bg: #fdf4e7;
-  --ri-warn-fg: #6b3a08;
-  --ri-warn-line: #a2570a;
-  --ri-info-bg: #eeecfd;
-  --ri-info-fg: #2a2585;
-  --ri-info-line: #4f46e5;
-  --ri-purple-bg: #f4f0fb;
-  --ri-purple-fg: #46297f;
-  --ri-chip-bg: #f0ede5;
-  --ri-chip-fg: #46413a;
-  --ri-purple-line: #7c4ddb;
-
-  /* ── Chart series ───────────────────────────────────────────────────
-     Deliberately NOT the round accents above. As adjacent lines on a
-     chart, the tech orange and stress crimson fail colourblind
-     separation outright (ΔE 5.9 deutan, against a target of >=8) and
-     neither clears 3:1 on a white plot surface. These are the re-stepped
-     values that pass every check, with their own dark-mode steps rather
-     than a lightened flip. "Overall" is absent on purpose: it is the
-     aggregate of the other three, so it renders in ink, not as a fourth
-     peer hue. */
-  --ri-series-hr: #4f5fe8;
-  --ri-series-tech: #b45309;
-  --ri-series-stress: #a21caf;
-
+  --ri-warn-fg: #764718;
+  --ri-warn-line: #92591e;
+  --ri-info-bg: #f1ecf8;
+  --ri-info-fg: #583d7b;
+  --ri-info-line: #7554a8;
+  --ri-purple-bg: #f2edf8;
+  --ri-purple-fg: #50386e;
+  --ri-purple-line: #704da0;
+  --ri-chip-bg: #efedf3;
+  --ri-chip-fg: #504956;
+  --ri-series-hr: #7554a8;
+  --ri-series-tech: #9c5b15;
+  --ri-series-stress: #176b71;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ri-page-bg: #1c1a1f;
+  --ri-surface: #26242a;
+  --ri-surface-alt: #302d36;
+  --ri-surface-mute: #37333c;
+  --ri-border: #433f48;
+  --ri-border-strong: #635c6a;
+  --ri-text: #f6f3eb;
+  --ri-text-mute: #c0b9c7;
+  --ri-track: #453e4d;
+  --ri-rule: #ffffff12;
+  --ri-shadow: 0 1px 2px #0001;
+  --ri-shadow-lift: 0 2px 6px #0002;
+  --ri-accent: #c6aae9;
+  --ri-accent-hover: #dec6fc;
+  --ri-accent-soft: #403451;
+  --ri-hr: #c6aae9;
+  --ri-tech: #ebbd88;
+  --ri-stress: #ffa5a2;
+  --ri-good-bg: #21372c;
+  --ri-good-fg: #a2dbb8;
+  --ri-good-line: #83c89d;
+  --ri-warn-bg: #3b3025;
+  --ri-warn-fg: #f5d4ab;
+  --ri-warn-line: #efb975;
+  --ri-info-bg: #3e334b;
+  --ri-info-fg: #e2d4ef;
+  --ri-info-line: #cfb6f2;
+  --ri-purple-bg: #3c3048;
+  --ri-purple-fg: #dcc9ef;
+  --ri-purple-line: #c6aae9;
+  --ri-chip-bg: #38333e;
+  --ri-chip-fg: #ddd7e3;
+  --ri-series-hr: #c6aae9;
+  --ri-series-tech: #ebb572;
+  --ri-series-stress: #77cdc3;
+}
+:root,
+:root[data-theme="dark"] {
   --background: var(--ri-page-bg);
   --foreground: var(--ri-text);
+  --ri-card-shadow: var(--ri-shadow);
 }
-
-/* The public experience and the interview room always use midnight. */
-:root[data-theme="dark"], .interview-room, .landing {
-  --ri-page-bg: #080b16;
-  --ri-surface: #11182b;
-  --ri-surface-alt: #161e34;
-  --ri-surface-mute: #21252d;
-  --ri-border: #28314a;
-  --ri-border-strong: #414e70;
-  --ri-text: #f1f3fa;
-  --ri-text-mute: #a4afc8;
-  --ri-track: #26304b;
-
-  --ri-grid: rgba(255, 255, 255, 0.045);
-  --ri-rule: rgba(255, 255, 255, 0.07);
-  --ri-rule-margin: rgba(240, 113, 133, 0.3);
-  --ri-grid-size: 22px;
-  --ri-wash: color-mix(in srgb, var(--ri-accent) 12%, transparent);
-  --ri-wash-2: color-mix(in srgb, var(--ri-tech) 8%, transparent);
-  --ri-grain: 0.07;
-  --ri-vignette: rgba(0, 0, 0, 0.28);
-
-  --ri-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
-  --ri-shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.45), 0 10px 24px rgba(0, 0, 0, 0.4);
-
-  --ri-accent: #b59aff;
-  --ri-accent-hover: #a3b0ff;
-  --ri-accent-soft: #282149;
-
-  --ri-hr: #b59aff;
-  --ri-tech: #51d3fc;
-  --ri-stress: #ff7794;
-
-  --ri-good-bg: #122c1e;
-  --ri-good-fg: #86dfa8;
-  --ri-good-line: #31d6a0;
-  --ri-warn-bg: #2e2110;
-  --ri-warn-fg: #edb87f;
-  --ri-warn-line: #ffb45e;
-  --ri-info-bg: #282149;
-  --ri-info-fg: #b0bcff;
-  --ri-info-line: #7386ff;
-  --ri-purple-bg: #241d3a;
-  --ri-purple-fg: #c2b0f0;
-  --ri-purple-line: #ac8dff;
-  --ri-chip-bg: #202942;
-  --ri-chip-fg: #cbd5ed;
-
-  --ri-series-hr: #b18aff;
-  --ri-series-tech: #35c9f5;
-  --ri-series-stress: #ff86a1;
-
-  --background: var(--ri-page-bg);
-  --foreground: var(--ri-text);
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Paper grain and vignette
-   ───────────────────────────────────────────────────────────────────────
-   Two static layers on one fixed, non-interactive overlay.
-
-   The grain is the thing that makes a flat colour read as a SURFACE rather
-   than an absence of one. It also does real work: large soft gradients band
-   visibly on 8-bit displays, and a little noise dithers those bands away.
-
-   The vignette darkens the far edges by a few percent, which quietly pulls
-   the eye back to the centre column where all the content actually lives.
-   Both are fixed rather than scrolling -- they are the light in the room,
-   not marks on the page, so they should not travel with the content.
-
-   Nothing here animates. It is texture, not motion.
-   ═══════════════════════════════════════════════════════════════════════ */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: radial-gradient(
-    120% 100% at 50% 50%,
-    transparent 55%,
-    var(--ri-vignette) 100%
-  );
-}
-
-/* The noise tile is drawn at full strength above; this is what actually
-   dials it back. Kept as its own layer so the vignette stays at full
-   strength while the grain is barely there. */
-.ri-grain {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--ri-grain);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Room ambience
-   ───────────────────────────────────────────────────────────────────────
-   A soft wash behind the interview, tinted by the round in play. The round
-   already shows on the badge, the question rule and the progress bar; this
-   puts it in the light of the room itself, so the escalation from HR
-   through technical to stress is something you feel before you read it.
-
-   It is a colour transition on a state change -- the round -- rather than
-   ambient motion, which is why it is allowed to move at all. The duration
-   is long deliberately: a round change should feel like the lights shifting,
-   not like a tab switch.
-   ═══════════════════════════════════════════════════════════════════════ */
-.ri-ambience {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(70% 55% at 50% 0%, var(--ri-ambience-tint), transparent 70%),
-    radial-gradient(45% 40% at 85% 100%, var(--ri-ambience-tint), transparent 72%);
-  background-repeat: no-repeat, no-repeat;
-  transition: background-image 900ms ease, opacity 900ms ease;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   The stress room
-   ───────────────────────────────────────────────────────────────────────
-   The interview escalates HR -> technical -> stress, and the stress round
-   is meant to feel less accommodating than the two before it. Rather than
-   re-skinning components, the whole room swaps: surfaces go cooler and
-   flatter, corners sharpen, line height tightens and motion shortens.
-
-   It is a token override on one wrapper, so the two rooms share every
-   component and cannot drift apart. Everything semantic -- score colours,
-   the accent, alert kinds -- is deliberately left alone: the room changes
-   how it FEELS, never what a colour means.
-
-   Scoped to [data-room="stress"] rather than a body class so it nests: the
-   nav and footer outside the wrapper stay in the warm baseline, which is
-   what keeps the shift readable as "this round" instead of "the app
-   changed".
-   ═══════════════════════════════════════════════════════════════════════ */
-[data-room="stress"] {
-  --ri-surface: #fbfbfc;
-  --ri-surface-alt: #f1f2f5;
-  --ri-surface-mute: #e9eaef;
-  --ri-border: #dcdee5;
-  --ri-border-strong: #c2c6d0;
-  --ri-text: #14161c;
-  --ri-text-mute: #5c6270;
-  --ri-track: #e4e6ec;
-
-  /* Flatter: less lift, so the room feels harder-surfaced. */
-  --ri-shadow: 0 1px 2px rgba(20, 22, 28, 0.05);
-  --ri-shadow-lift: 0 1px 3px rgba(20, 22, 28, 0.08);
-
-  --ri-radius-card: 0.375rem;
-  --ri-radius-control: 0.25rem;
-  --ri-leading: 1.45;
-  --ri-motion: 160ms;
-  --ri-motion-fast: 90ms;
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -320,7 +139,7 @@ body::before {
 }
 
 body {
-  background:var(--ri-page-bg);
+  background: var(--ri-page-bg);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -373,8 +192,14 @@ body {
    ═══════════════════════════════════════════════════════════════════════ */
 
 @keyframes ri-enter {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .ri-enter {
@@ -382,16 +207,30 @@ body {
 }
 
 /* Short, tight stagger. Long cascades look like a slideshow transition. */
-.ri-stagger > * { animation: ri-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.ri-stagger > *:nth-child(2) { animation-delay: 0.03s; }
-.ri-stagger > *:nth-child(3) { animation-delay: 0.06s; }
-.ri-stagger > *:nth-child(4) { animation-delay: 0.09s; }
-.ri-stagger > *:nth-child(n + 5) { animation-delay: 0.12s; }
+.ri-stagger > * {
+  animation: ri-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ri-stagger > *:nth-child(2) {
+  animation-delay: 0.03s;
+}
+.ri-stagger > *:nth-child(3) {
+  animation-delay: 0.06s;
+}
+.ri-stagger > *:nth-child(4) {
+  animation-delay: 0.09s;
+}
+.ri-stagger > *:nth-child(n + 5) {
+  animation-delay: 0.12s;
+}
 
 /* The score ring sweeps to its value once, on arrival. */
 @keyframes ri-draw-ring {
-  from { stroke-dashoffset: var(--ri-ring-len); }
-  to   { stroke-dashoffset: var(--ri-ring-offset); }
+  from {
+    stroke-dashoffset: var(--ri-ring-len);
+  }
+  to {
+    stroke-dashoffset: var(--ri-ring-offset);
+  }
 }
 .ri-ring-draw {
   animation: ri-draw-ring 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -400,10 +239,17 @@ body {
 /* Recording is the one genuinely live state in the product, so it is the
    one thing allowed to pulse continuously: it means "still capturing". */
 @keyframes ri-rec {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.3; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
-.ri-rec { animation: ri-rec 1.4s ease-in-out infinite; }
+.ri-rec {
+  animation: ri-rec 1.4s ease-in-out infinite;
+}
 
 /* The interviewer considering your answer. Deliberately NOT the same as the
    spinner used for "a request is in flight": a spinner reads as the machine
@@ -411,19 +257,39 @@ body {
    that is meant to feel like a conversation those are different events even
    at identical latency. */
 @keyframes ri-think {
-  0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
-  30%           { opacity: 1; transform: translateY(-2px); }
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
 }
-.ri-think > span { animation: ri-think 1.3s ease-in-out infinite; }
-.ri-think > span:nth-child(2) { animation-delay: 0.18s; }
-.ri-think > span:nth-child(3) { animation-delay: 0.36s; }
+.ri-think > span {
+  animation: ri-think 1.3s ease-in-out infinite;
+}
+.ri-think > span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.ri-think > span:nth-child(3) {
+  animation-delay: 0.36s;
+}
 
 /* Indeterminate bar for model calls, whose duration genuinely is unknown. */
 @keyframes ri-indeterminate {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(400%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
 }
-.ri-indeterminate { animation: ri-indeterminate 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.ri-indeterminate {
+  animation: ri-indeterminate 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
 
 /* One focus treatment for every interactive element, so keyboard users
    get a single consistent affordance instead of per-component guesses. */
@@ -531,7 +397,9 @@ body {
   font-size: 0.75rem;
   line-height: 1.2;
   cursor: pointer;
-  transition: color var(--ri-motion) ease, border-color var(--ri-motion) ease,
+  transition:
+    color var(--ri-motion) ease,
+    border-color var(--ri-motion) ease,
     background-color var(--ri-motion) ease;
 }
 .ri-verdict-chip:hover {
@@ -557,8 +425,13 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--ri-border-strong) transparent;
 }
-*::-webkit-scrollbar { width: 10px; height: 10px; }
-*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
 *::-webkit-scrollbar-thumb {
   background: var(--ri-border-strong);
   border-radius: 9999px;

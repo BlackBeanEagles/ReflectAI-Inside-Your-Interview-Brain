@@ -1,4 +1,5 @@
 "use client";
+import { Mark } from "@/components/Brand";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -38,6 +39,9 @@ export default function LoginPage() {
     <div className="min-h-[70vh] flex items-center justify-center">
       <div className="max-w-sm w-full ri-enter">
         <Card>
+          <div className="auth-mark">
+            <Mark />
+          </div>
           <h1 className="text-xl font-bold mb-1">Log in</h1>
           <p className="text-sm text-ri-text-mute mb-5">
             Optional — accounts let your interview history follow you across visits.

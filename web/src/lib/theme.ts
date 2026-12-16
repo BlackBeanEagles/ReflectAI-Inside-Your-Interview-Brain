@@ -17,11 +17,11 @@ export type Theme = "light" | "dark";
 
 const THEME_KEY = "reflectinterview_theme";
 
-// The server defaults to midnight. An explicit light preference takes effect before hydration.
+// The server defaults to paper. An explicit dark preference takes effect before hydration.
 let current: Theme =
-  typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light"
-    ? "light"
-    : "dark";
+  typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark"
+    ? "dark"
+    : "light";
 
 const listeners = new Set<() => void>();
 
@@ -35,7 +35,7 @@ function getSnapshot(): Theme {
 }
 
 function getServerSnapshot(): Theme {
-  return "dark";
+  return "light";
 }
 
 export function setTheme(theme: Theme): void {
