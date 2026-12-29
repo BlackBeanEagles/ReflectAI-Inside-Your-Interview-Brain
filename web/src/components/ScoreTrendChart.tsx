@@ -22,16 +22,7 @@
 // curves stuck at ~17% with a 178px/887px dasharray. A six-point trend loses
 // nothing by appearing at once.
 
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 export type ScoreTrendPoint = {
   index: number;
@@ -43,7 +34,24 @@ export type ScoreTrendPoint = {
 
 export default function ScoreTrendChart({ data }: { data: ScoreTrendPoint[] }) {
   return (
-    <div className="h-64">
+    <div className="h-64" role="group" aria-label="Interview scores out of ten, oldest to newest">
+      <p className="sr-only">
+        {data
+          .map(
+            (d) =>
+              "Session " +
+              d.index +
+              ", overall " +
+              (d.Overall ?? "not evaluated") +
+              ", HR " +
+              (d.HR ?? "not evaluated") +
+              ", technical " +
+              (d.Technical ?? "not evaluated") +
+              ", stress " +
+              (d.Stress ?? "not triggered"),
+          )
+          .join(". ")}
+      </p>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
           {/* Grid and axes stay recessive -- they orient, they don't compete

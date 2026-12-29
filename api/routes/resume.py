@@ -15,7 +15,9 @@ import logging
 import os
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from api.routes.auth import get_optional_user
+from api.routes.session_access import check_session_access
+from fastapi import Depends, APIRouter, File, Form, HTTPException, UploadFile
 
 from agents.stress_agent import generate_stress_question
 from agents.technical_agent import generate_technical_question
@@ -58,6 +60,7 @@ def parse_resume_endpoint(
     text: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
     session_id: Optional[str] = Form(None),
+    current=Depends(get_optional_user),
 ):
     """
     POST /parse-resume
@@ -73,6 +76,9 @@ def parse_resume_endpoint(
     Returns both raw parsed data and cleaned/normalized data.
     Flow: Input → process_resume() → clean_resume_data() → Response
     """
+    sid = (session_id or "").strip()
+    if sid:
+        check_session_access(sid, current)
     pdf_bytes: Optional[bytes] = None
 
     if file is not None:
@@ -105,7 +111,6 @@ def parse_resume_endpoint(
     raw = process_resume(text=text or None, pdf_bytes=pdf_bytes)
     cleaned = clean_resume_data(raw)
 
-    sid = (session_id or "").strip()
     if sid and session_manager.has_store_consent(sid):
         db.save_resume(sid, text, cleaned, user_id=session_manager.get_session_user_id(sid))
 
@@ -175,7 +180,7 @@ def decide_next_endpoint(request: DecisionRequest):
 
 
 @router.post("/next-question", response_model=NextQuestionResponse)
-def next_question_endpoint(request: NextQuestionRequest):
+def next_question_endpoint(request: NextQuestionRequest, current=Depends(get_optional_user)):
     """
     POST /next-question  (Day 5 / 6 / 7 — Stateful Interview Flow)
 
@@ -206,6 +211,8 @@ def next_question_endpoint(request: NextQuestionRequest):
     }
 
     sid = (request.session_id or "").strip() or None
+    if sid:
+        check_session_access(sid, current)
 
     # language is session-scoped (set once at /session/start, same pattern as
     # store_consent) -- fall back to the session's stored value so a caller

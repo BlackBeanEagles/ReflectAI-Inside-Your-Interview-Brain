@@ -1,18 +1,10 @@
 "use client";
+import { localDate } from "@/lib/growth";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  FileText,
-  ListChecks,
-  MessagesSquare,
-  ChevronRight,
-  History,
-  Target,
-} from "lucide-react";
-import { PracticeSignals } from "@/components/PracticeSignals";
-import { Panel } from "@/components/Studio";
-import { PrintLoop } from "@/components/PrintLoop";
+import { FileText, ListChecks, MessagesSquare, ChevronRight, History } from "lucide-react";
+import { Growth } from "@/components/Growth";
+
 import { useAuth } from "@/lib/auth-context";
 import { useLearning } from "@/lib/learning";
 import { usePageTitle } from "@/lib/hooks";
@@ -29,7 +21,7 @@ export default function Overview() {
   const previous = reports[1]?.report.overall_score;
   const first = user?.name?.trim().split(/\s+/)[0];
   const focusIndex = latest?.report.transcript?.indexOf(focus!) ?? -1;
-  const g = revision && goal(revision.original);
+  const g = revision && goal(revision.original, revision.focusKey);
   const value = g && revision && revision.result.new_scores?.[g.key];
   if (loading || w.pending) return <Spinner label="Opening your workspace…" />;
   return (
@@ -43,46 +35,7 @@ export default function Overview() {
       {w.unavailable && (
         <Alert kind="error">Saved history is unavailable. You can still practise here.</Alert>
       )}
-      <Panel className="goal-banner">
-        <div className="space-y-4">
-          <p className="ri-eyebrow flex items-center gap-2">
-            <Target size={16} />
-            {next ? "Your practice goal" : "First session"}
-          </p>
-          <h2 className="editorial text-3xl">
-            {next ? "Practise " + label(next.key).toLowerCase() : "Start with a story you know."}
-          </h2>
-          {next ? (
-            <>
-              <p>{next.tip}</p>
-              <p className="hint">
-                A lower score on this skill made it your next focus. You can change this during setup.
-              </p>
-            </>
-          ) : (
-            <p className="max-w-xl text-sm leading-relaxed">
-              Choose a project, describe a decision you made and explain the outcome. Your first report will
-              show which part of your answer to work on.
-            </p>
-          )}
-          <div className="flex gap-3 flex-wrap">
-            <Link href="/practice" className="action">
-              {next ? "Practise this skill" : "Start practising"}
-              <ArrowRight size={16} />
-            </Link>
-            {!latest && (
-              <Link href="/resume" className="quiet-action">
-                Review my résumé
-              </Link>
-            )}
-          </div>
-        </div>
-        <div className="goal-symbol">
-          <PrintLoop />
-        </div>
-      </Panel>
-      <h2 className="editorial text-2xl">Your progress</h2>
-      <PracticeSignals reports={reports} profile={profile} match={match} />
+      <Growth />
       {w.memory && (
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <p className="hint">
@@ -96,7 +49,9 @@ export default function Overview() {
       )}
       {revision && (
         <Card>
-          <p className="ri-eyebrow mb-2">Latest revision · this visit</p>
+          <p className="ri-eyebrow mb-2" id="revision">
+            Latest revision · this visit
+          </p>
           <h2 className="ri-title mb-4">
             {g && value != null
               ? label(g.key) +
@@ -104,10 +59,10 @@ export default function Overview() {
                 g.score +
                 " → " +
                 value +
-                (w.done ? " · Goal reached" : " · Keep practising")
+                (w.done ? " · Score target met" : " · Keep practising")
               : "Attempt comparison"}
           </h2>
-          <p className="mb-4 text-sm">{revision.original.question}</p>
+
           <Comparison revision={revision} />
           {value != null && next && (
             <div className="mt-5 border-t border-ri-border pt-4">
@@ -178,6 +133,20 @@ export default function Overview() {
             id={latest.session_id + "-" + focusIndex}
           />
         </Card>
+      )}
+      {reports.length > 1 && (
+        <section className="recent-ledger">
+          <h2 className="editorial text-2xl">Earlier interviews</h2>
+          {reports.slice(1, 4).map(({ session_id, created_at, report }) => (
+            <details key={session_id}>
+              <summary>
+                {localDate(created_at, true)} · {report.total_questions} evaluated ·{" "}
+                {report.overall_score.toFixed(1)}/10
+              </summary>
+              <ReportView report={report} sessionId={session_id} />
+            </details>
+          ))}
+        </section>
       )}
       <section>
         <h2 className="ri-title mb-4 text-lg">Prepare for {w.role || "a role"}</h2>

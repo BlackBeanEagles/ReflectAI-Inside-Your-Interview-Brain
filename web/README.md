@@ -11,7 +11,7 @@ Next.js 16 App Router, React 19, TypeScript and Tailwind 4. The legacy Streamlit
 | /resume | Résumé preview, parser output and a technical drill |
 | /ats | Deterministic checks, optional recruiter feedback and project evidence |
 | /predict | Suggested practice questions |
-| /practice | Setup, dark interview room, report, PDF export and Replay studio |
+| /practice | Setup, themed interview room, report, PDF export and Replay studio |
 | /history | Guest reports during this visit and signed-in report history |
 | /login, /signup, /forgot-password, /reset-password, /account, /delete-account | Account access and management |
 | /offline | Offline fallback |
@@ -53,3 +53,12 @@ The app starts in light mode and respects the locally saved theme throughout the
 - PracticeSignals uses the original session averages. Only skills present in both recent transcripts can be compared. The indicators describe practice and do not predict hiring.
 - AIOrb pairs a small mark with text for the interview state. Web Audio reads the recorder stream. Recording still works if the analyser fails. Transcription needs a configured provider.
 - LearningProvider separates guest and account state. Retry labels differences in wording and shows the rubric changes separately. History and saved sessions depend on account storage.
+
+
+## Interview growth
+
+Overview is the entry point for Progress, Intelligence Map, Answer DNA and Skills. These share the existing provider and the original reports. The map links project names only to the corresponding session profile and literal mentions. Profiles attached for this view and retry drafts are held in the current browser visit. Earlier saved reports can still be explored without a project link.
+
+Answer DNA counts a coaching observation only if the report includes a corresponding scored criterion with an exact answer excerpt. It separately groups repeated scores below 6/10 when corroborated by feedback or evidence. Both need at least two distinct original answers. These are prompts to review, with no hiring prediction. Revision marks compare word occurrences, not meaning.
+
+The API adds an optional practice_signal on evaluations and transcript entries. The updated clients send the existing Bearer token on account-bound parsing, question generation and interaction writes. Deploy the clients before or together with the matching API. Refresh already-open signed-in clients before starting an interview after the API upgrade. No database migration, new environment variables or libraries are required.

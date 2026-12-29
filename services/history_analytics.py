@@ -43,6 +43,8 @@ def compare_to_past_reports(current_report: Dict, past_reports: List[Dict]) -> O
         A positive delta means improvement; every number is a direct
         average of the user's own real past scores, nothing invented.
     """
+    if current_report.get("total_questions") == 0:
+        return None
     if not past_reports:
         return None
 
@@ -50,7 +52,8 @@ def compare_to_past_reports(current_report: Dict, past_reports: List[Dict]) -> O
     for field in _COMPARABLE_FIELDS:
         past_values = [
             r["report"].get(field) for r in past_reports
-            if r.get("report", {}).get(field) is not None
+            if r.get("report", {}).get("total_questions") != 0
+            and r.get("report", {}).get(field) is not None
         ]
         current_value = current_report.get(field)
         if not past_values or current_value is None:

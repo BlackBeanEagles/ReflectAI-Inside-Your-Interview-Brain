@@ -146,7 +146,7 @@ def _pressure_performance_text(history: List[Dict]) -> str:
 
 def _round_pattern_lists(history: List[Dict], n: int) -> Tuple[List[str], List[str]]:
     """Short aggregate pattern lines from per-answer dimension highs/lows."""
-    threshold = max(1, (n + 1) // 2)
+    threshold = max(2, (n + 1) // 2)
     dim_low: Counter = Counter()
     dim_high: Counter = Counter()
     for item in history:
@@ -307,7 +307,7 @@ def _voice_insights(history: List[Dict]) -> Optional[Dict]:
     # without hiding behind a single averaged number.
     signal_counts: Counter = Counter()
     for h in voiced:
-        for signal in h["voice_analysis"]["confidence"]["signals"]:
+        for signal in dict.fromkeys(h["voice_analysis"]["confidence"]["signals"]):
             if not signal.startswith("No filler words"):
                 signal_counts[signal] += 1
 
@@ -318,7 +318,7 @@ def _voice_insights(history: List[Dict]) -> Optional[Dict]:
         "avg_words_per_minute": avg_wpm,
         "avg_confidence_score": avg_confidence,
         "total_hesitation_pauses": total_pauses,
-        "recurring_signals": [s for s, _ in signal_counts.most_common(5)],
+        "recurring_signals": [s for s, count in signal_counts.most_common(5) if count >= 2],
     }
 
 
@@ -378,7 +378,7 @@ def _detect_patterns(history: List[Dict]) -> Dict:
 
     # ── Pattern insights ────────────────────────────────────────────────────────
     n          = len(history)
-    threshold  = max(1, (n + 1) // 2)   # dimension must appear in >= half the answers
+    threshold  = max(2, (n + 1) // 2)   # dimension must appear in >= half the answers
     patterns:        List[str] = []
     recommendations: List[str] = []
 
@@ -403,7 +403,7 @@ def _detect_patterns(history: List[Dict]) -> Dict:
     # Fallbacks
     if not patterns:
         patterns.append(
-            "No dominant patterns detected — performance varies across answers."
+            "Not enough repeated evidence for a pattern."
         )
     if not recommendations:
         recommendations.append(
@@ -446,7 +446,7 @@ def _build_summary_prompt(data: Dict, language: Optional[str] = None) -> str:
 
     return f"""You are a senior interview panel evaluator.
 
-Based on the following session data, write a concise professional assessment (3–5 sentences).
+Based on the following session data, write a concise professional assessment (3–5 sentences). Describe only evaluated answers. Do not infer personality, predict hiring or label a single observation as recurring. Ignore rounds with no score.
 
 Session Data:
 - Total Questions: {n}
@@ -567,12 +567,12 @@ def generate_report(history: List[Dict], language: Optional[str] = None) -> Dict
 
     logger.info(
         "report_generator: Generating report | questions=%d | overall=%.1f | "
-        "hr=%.1f | tech=%.1f | stress=%.1f",
+        "hr=%s | tech=%s | stress=%s",
         n,
         scores["overall_score"] or 0,
-        scores["hr_score"] or 0,
-        scores["technical_score"] or 0,
-        scores["stress_score"] or 0,
+        scores["hr_score"],
+        scores["technical_score"],
+        scores["stress_score"],
     )
 
     # The panel summary and the Week 5 cognitive block each make their own LLM

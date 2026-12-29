@@ -2,6 +2,8 @@
 
 import { focusItem, goal, label } from "@/lib/rubric";
 import type { ReportResponse } from "@/lib/types";
+import { mission } from "@/lib/growth";
+import Link from "next/link";
 import RoundPath from "./RoundPath";
 import Transcript from "./Transcript";
 import { ReadinessRing } from "./Studio";
@@ -56,6 +58,12 @@ export default function ReportView({
 
   return (
     <div className="session-report space-y-6">
+      {report.summary && (
+        <section>
+          <p className="ri-eyebrow mb-2">Interviewer&apos;s note</p>
+          <p className="ri-ruled ri-ruled-margin py-1 pr-2 text-[15px] text-ri-text">{report.summary}</p>
+        </section>
+      )}
       {/* ── How the interview went ──
           The overall score, then the route the session took. Four equal
           panels used to sit here, which presented a conditional round as
@@ -104,6 +112,9 @@ export default function ReportView({
               </p>
               <p className="mt-2 text-sm">{target.tip}</p>
               <p className="hint mt-2">Lowest rubric score in this interview · {target.score}/10</p>
+              <Link href={mission(target.key).href} className="inline-action mt-3">
+                Start a {label(target.key).toLowerCase()} mission →
+              </Link>
             </div>
           )}
           <Transcript
@@ -202,18 +213,6 @@ export default function ReportView({
         </section>
       )}
 
-      {/* ── The interviewer's note ──
-          The same ruled paper the questions were asked on. During the
-          interview the page showed you being written down; this is what
-          got written. That continuity is the point -- a tinted info box
-          said "system message", which is not what a debrief is. */}
-      {report.summary && (
-        <section>
-          <p className="ri-eyebrow mb-2">Interviewer&apos;s note</p>
-          <p className="ri-ruled ri-ruled-margin py-1 pr-2 text-[15px] text-ri-text">{report.summary}</p>
-        </section>
-      )}
-
       {/* ── The evidence, right under the verdict ──
           transcript is undefined only on a report saved before answers
           were kept with it; [] means a session with nothing answered. The
@@ -270,10 +269,10 @@ export default function ReportView({
       {/* ── Cognitive profile ── */}
       {cog && (
         <section>
-          <h3 className="ri-eyebrow mb-3">Cognitive profile · heuristic</h3>
+          <h3 className="ri-eyebrow mb-3">Answer signals · heuristic</h3>
           <p className="hint mb-3">
-            These are tentative patterns in this session. Timing includes time spent reading or typing. Treat
-            them as prompts for reflection.
+            These are tentative patterns in this session. Timing includes reading or typing. These estimates
+            describe only the submitted answers. Treat them as prompts for reflection.
           </p>
           {cog.thinking_fingerprint && (
             <dl className="mb-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -281,25 +280,8 @@ export default function ReportView({
               <TraitMeter label="Clarity" level={cog.thinking_fingerprint.clarity} />
               <TraitMeter label="Consistency" level={cog.thinking_fingerprint.consistency} />
               <TraitMeter label="Confidence" level={cog.thinking_fingerprint.confidence} />
-              <TraitMeter
-                label="Impulsivity"
-                level={cog.thinking_fingerprint.impulsivity}
-                higherIsBetter={false}
-              />
             </dl>
           )}
-          {cog.thinking_style && (
-            <p className="text-sm mb-2">
-              <b>Thinking style:</b>{" "}
-              <code className="bg-ri-surface-mute px-1.5 py-0.5 rounded">{cog.thinking_style}</code>{" "}
-              (confidence {(cog.thinking_style_confidence * 100).toFixed(0)}%)
-            </p>
-          )}
-          {cog.bias_summary && <p className="text-sm mb-2 italic text-ri-text-mute">{cog.bias_summary}</p>}
-          {/* A second voice, so a second note: same paper as the
-              interviewer's, with the margin rule in the accent colour so
-              the two read as written by different people. It was the last
-              tinted box left on this screen. */}
           {cog.cognitive_coach_summary && (
             <div className="mt-4">
               <p className="ri-eyebrow mb-2">Coach&apos;s note</p>

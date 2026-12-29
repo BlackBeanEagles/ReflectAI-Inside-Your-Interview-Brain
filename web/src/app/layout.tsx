@@ -4,6 +4,7 @@ import { LearningProvider } from "@/lib/learning";
 import "./globals.css";
 import "./studio.css";
 import "./workspace.css";
+import "./growth.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ResumeProvider } from "@/lib/resume-context";
 import CommandPalette from "@/components/CommandPalette";

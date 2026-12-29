@@ -8,73 +8,117 @@ import { friendlyError, isAbortError, useAbortSignal } from "@/lib/hooks";
 import { goal, label, guidance, signed } from "@/lib/rubric";
 import { Alert, PrimaryButton, SecondaryButton, TextArea } from "./ui";
 
-function EvidenceNotes({ evidence, answer }: { evidence?: Evidence; answer: string }) {
-  const rows = Object.entries(evidence ?? {}).filter(([, e]) => e.quote && answer.includes(e.quote));
-  if (!rows.length) return null;
+export function EvidenceNotes({ evidence, answer }: { evidence?: Evidence; answer: string }) {
+  const byExcerpt = new Map<string, Array<{ key: string; reason: string }>>();
+  for (const [key, ev] of Object.entries(evidence ?? {})) {
+    if (!ev.quote?.trim() || !answer.includes(ev.quote) || !ev.reason?.trim()) continue;
+    const group = byExcerpt.get(ev.quote) ?? [];
+    group.push({ key, reason: ev.reason });
+    byExcerpt.set(ev.quote, group);
+  }
+  if (!byExcerpt.size) return null;
   return (
     <div className="evidence-grid">
       <h4 className="ri-eyebrow">Your words · AI interpretation</h4>
-      {rows.map(([key, e]) => (
-        <div key={key} className="evidence-note">
-          <strong>{label(key)}</strong>
-          <blockquote>“{e.quote}”</blockquote>
-          <p>{e.reason}</p>
+      {[...byExcerpt].map(([quote, notes]) => (
+        <div className="evidence-note" key={quote}>
+          <blockquote>“{quote}”</blockquote>
+          {notes.map(({ key, reason }) => (
+            <p key={key}>
+              <strong>{label(key)}</strong> · {reason}
+            </p>
+          ))}
         </div>
       ))}
     </div>
   );
 }
-function Changed({ before, after }: { before: string; after: string }) {
+// Consume matching occurrences, keeping punctuation and whitespace in place.
+// The marks describe literal wording only, never the quality of an edit.
+function Changed({ text, other, removed = false }: { text: string; other: string; removed?: boolean }) {
   const normalize = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const words = new Set(before.split(/\s+/).map(normalize));
+  const counts = new Map<string, number>();
+  for (const word of other.split(/\s+/)) {
+    const key = normalize(word);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
   return (
     <>
-      {after.split(/(\s+)/).map((word, i) =>
-        normalize(word) && !words.has(normalize(word)) ? (
-          <mark key={i} className="evidence">
-            {word}
-          </mark>
-        ) : (
-          word
-        ),
-      )}
+      {text.split(/(\s+)/).map((word, i) => {
+        const key = normalize(word);
+        if (!key) return word;
+        const n = counts.get(key) ?? 0;
+        if (n) {
+          counts.set(key, n - 1);
+          return word;
+        }
+        return removed ? <del key={i}>{word}</del> : <ins key={i}>{word}</ins>;
+      })}
     </>
   );
 }
 export function Comparison({ revision: r }: { revision: Revision }) {
   const { original: it, result, answer } = r;
-  const g = goal(it);
+  const g = goal(it, r.focusKey);
   const value = g ? result.new_scores?.[g.key] : null;
   const hit = g && value != null && value >= g.target;
   const movement = g && value != null ? value - g.score : null;
   return (
     <div className="revision-result ri-enter space-y-4 text-sm" role="status">
+      <div className="compare-heading">
+        <p className="ri-eyebrow">Original question</p>
+        <h4>{it.question}</h4>
+      </div>
       <div className="answer-pair">
         <div>
           <p className="ri-eyebrow mb-2">First attempt · {it.final_score.toFixed(1)}/10</p>
-          {it.answer}
+          <Changed text={it.answer} other={answer} removed />
         </div>
         <div>
           <p className="ri-eyebrow mb-2">Revision · {result.new_score?.toFixed(1)}/10</p>
-          <Changed before={it.answer} after={answer} />
+          <Changed text={answer} other={it.answer} />
         </div>
       </div>
       <p className="hint">
-        Highlights show new wording only. AI scores can vary. Check the evidence and rubric before judging
-        progress. Your original scores stay unchanged.
+        Strikethrough marks removed words. Underlining marks additions. AI scores can vary. Check the evidence
+        and rubric before judging progress. Your original scores stay unchanged.
       </p>
       {g && movement != null && (
         <p className="goal-change" data-change={Math.sign(movement)}>
           {label(g.key)} {signed(movement)} ·{" "}
           {hit
-            ? "Goal reached"
+            ? "Score target met"
             : movement > 0
-              ? "Improving · keep going"
+              ? "Higher score · check the explanation"
               : movement === 0
                 ? "Unchanged · try another example"
-                : "Score dipped · check what you left out"}
+                : "Lower score · review the feedback"}
         </p>
       )}
+      {result.new_scores && (
+        <div className="delta-line" aria-label="Criterion changes">
+          {Object.entries(it.scores).map(([key, before]) => {
+            const after = result.new_scores?.[key];
+            return after == null ? null : (
+              <span key={key}>
+                {label(key)} {before.toFixed(1)} → {after.toFixed(1)}{" "}
+                <b data-change={Math.sign(after - before)}>{signed(after - before)}</b>
+              </span>
+            );
+          })}
+        </div>
+      )}
+      <details className="original-notes">
+        <summary>Original evaluation and evidence</summary>
+        {Object.entries(it.feedback).map(([name, line]) =>
+          line ? (
+            <p key={name}>
+              <b>{label(name)}</b> · {line}
+            </p>
+          ) : null,
+        )}
+        <EvidenceNotes evidence={it.evidence} answer={it.answer} />
+      </details>
       <EvidenceNotes evidence={result.new_evidence} answer={answer} />
       <div className="coach-explanation">
         <h4 className="ri-eyebrow mb-2">AI coaching</h4>
@@ -101,11 +145,15 @@ export default function Retry({
   id,
   language,
   open = false,
+  focusKey,
+  showOriginalEvidence = true,
 }: {
   item: TranscriptItem;
   id: string;
   language?: string;
   open?: boolean;
+  focusKey?: string;
+  showOriginalEvidence?: boolean;
 }) {
   const ws = useLearning();
   const [local, setLocal] = useState<Revision | null>(null);
@@ -114,8 +162,11 @@ export default function Retry({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const signal = useAbortSignal();
-  const previous = ws?.revisions.find((r) => r.id === id) ?? local;
-  const g = goal(item);
+  const previous =
+    ws?.revisions.find(
+      (r) => r.id === id && r.original.question === item.question && r.original.answer === item.answer,
+    ) ?? local;
+  const g = goal(item, focusKey);
   async function submit() {
     setError("");
     setBusy(true);
@@ -124,7 +175,7 @@ export default function Retry({
       const result = await compareAnswer(item, draft.trim(), language, request);
       if (result.error || result.new_score === null)
         throw new Error(result.learning_insight || "Scoring is unavailable. Your draft is here to retry.");
-      const revision = { id, original: item, answer: draft.trim(), result };
+      const revision = { id, focusKey, original: item, answer: draft.trim(), result };
       ws?.record(revision);
       setLocal(revision);
       setEditing(false);
@@ -148,7 +199,7 @@ export default function Retry({
               "Maintain 10 on a different example."
             ) : (
               <>
-                Your lowest criterion scored {g.score}/10. Aim for {g.target}/10 on this question.
+                You scored {g.score}/10 on {label(g.key).toLowerCase()}. Aim for {g.target}/10 on this question.
               </>
             )}
           </p>
@@ -205,7 +256,7 @@ export default function Retry({
           </tbody>
         </table>
       )}
-      <EvidenceNotes evidence={item.evidence} answer={item.answer} />
+      {showOriginalEvidence && !previous && <EvidenceNotes evidence={item.evidence} answer={item.answer} />}
       {previous && <Comparison revision={previous} />}
       {editing ? (
         <div className="space-y-3">

@@ -733,11 +733,11 @@ tab_interview, tab_resume, tab_ats, tab_predict, tab_history = st.tabs(
 def _call_parse(text=None, file=None, session_id=None):
     data = {"session_id": session_id} if session_id else {}
     if file is not None:
-        r = _http().post(f"{BACKEND_BASE}/parse-resume",
+        r = _http().post(f"{BACKEND_BASE}/parse-resume", headers=_auth_headers(),
                          files={"file": (file.name, file.getvalue(), "application/pdf")},
                          data=data, timeout=60)
     else:
-        r = _http().post(f"{BACKEND_BASE}/parse-resume",
+        r = _http().post(f"{BACKEND_BASE}/parse-resume", headers=_auth_headers(),
                          data={**data, "text": text}, timeout=60)
     r.raise_for_status()
     d = r.json()
@@ -786,6 +786,7 @@ def _call_next_question(
     session_id=None,
     role=None,
     language=None,
+    auth_headers=None,
 ):
     payload = {
         "count": count,
@@ -805,7 +806,8 @@ def _call_next_question(
         payload["role"] = role
     if language:
         payload["language"] = language
-    r = _http().post(f"{BACKEND_BASE}/next-question", json=payload, timeout=180)
+    r = _http().post(f"{BACKEND_BASE}/next-question", json=payload, timeout=180,
+                     headers=auth_headers if auth_headers is not None else _auth_headers())
     r.raise_for_status()
     return r.json()
 
@@ -861,6 +863,7 @@ def _start_prefetch(state, cleaned, session_id):
         session_id,
         state.get("iv_role"),
         state.get("iv_language"),
+        _auth_headers(),
     )
     state["iv_prefetch"] = future
     state["iv_prefetch_sig"] = signature
@@ -999,7 +1002,7 @@ def _call_add_interaction(
         payload["response_time_seconds"] = float(response_time_seconds)
     if voice_analysis is not None:
         payload["voice_analysis"] = voice_analysis
-    r = _http().post(f"{BACKEND_BASE}/session/add-interaction", json=payload, timeout=10)
+    r = _http().post(f"{BACKEND_BASE}/session/add-interaction", headers=_auth_headers(), json=payload, timeout=10)
     r.raise_for_status()
     return r.json()
 

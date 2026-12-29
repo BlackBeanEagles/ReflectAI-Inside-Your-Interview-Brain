@@ -151,7 +151,7 @@ def generate_report_pdf(report: Dict, candidate_name: str = "") -> bytes:
 
         cog = report.get("cognitive") or {}
         if cog.get("cognitive_coach_summary"):
-            pdf.section_title("Cognitive Profile")
+            pdf.section_title("Practice exercise")
             pdf.body_text(cog["cognitive_coach_summary"])
 
         comparison = report.get("comparison")

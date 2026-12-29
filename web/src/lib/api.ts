@@ -21,8 +21,7 @@ import type {
   User,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE || "https://reflectinterview-api.onrender.com";
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "https://reflectinterview-api.onrender.com";
 
 export class ApiError extends Error {
   status: number;
@@ -45,11 +44,7 @@ async function parseErrorDetail(res: Response): Promise<string> {
   return `Request failed (${res.status})`;
 }
 
-async function request<T>(
-  path: string,
-  init: RequestInit = {},
-  token?: string | null,
-): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(init.headers);
   if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -135,12 +130,13 @@ export interface AddInteractionPayload {
   final_score: number;
   feedback: { strength: string; weakness: string; improvement: string };
   response_time_seconds?: number;
-  evidence?:Evidence;
+  evidence?: Evidence;
+  practice_signal?: EvaluateResponse["practice_signal"];
   voice_analysis?: unknown;
 }
 
-export function addInteraction(payload: AddInteractionPayload): Promise<unknown> {
-  return request("/session/add-interaction", jsonInit(payload));
+export function addInteraction(payload: AddInteractionPayload, token?: string | null): Promise<unknown> {
+  return request("/session/add-interaction", jsonInit(payload), token);
 }
 
 export interface AnswerFeedbackPayload {
@@ -182,12 +178,13 @@ export async function downloadReportPdf(sessionId: string, token?: string | null
 export function parseResume(
   opts: { text?: string; file?: File; sessionId?: string },
   signal?: AbortSignal,
+  token?: string | null,
 ): Promise<ResumeParseResponse> {
   const form = new FormData();
   if (opts.file) form.append("file", opts.file);
   else if (opts.text) form.append("text", opts.text);
   if (opts.sessionId) form.append("session_id", opts.sessionId);
-  return request<ResumeParseResponse>("/parse-resume", { method: "POST", body: form, signal });
+  return request<ResumeParseResponse>("/parse-resume", { method: "POST", body: form, signal }, token);
 }
 
 export interface NextQuestionPayload {
@@ -211,8 +208,12 @@ export interface NextQuestionPayload {
   language?: string | null;
 }
 
-export function nextQuestion(payload: NextQuestionPayload, signal?: AbortSignal): Promise<NextQuestionResponse> {
-  return request<NextQuestionResponse>("/next-question", jsonInit(payload, signal));
+export function nextQuestion(
+  payload: NextQuestionPayload,
+  signal?: AbortSignal,
+  token?: string | null,
+): Promise<NextQuestionResponse> {
+  return request<NextQuestionResponse>("/next-question", jsonInit(payload, signal), token);
 }
 
 export function evaluateAnswer(
@@ -274,9 +275,25 @@ export function predictQuestions(
   return request<PredictQuestionsResponse>("/predict-questions", { method: "POST", body: form, signal });
 }
 
-export function compareAnswer(item: TranscriptItem, revision: string, language?: string, signal?: AbortSignal) {
-  return request<ReplayResult>("/session/replay-compare", jsonInit({
-    question: item.question, old_answer: item.answer, old_scores: item.scores,
-    old_final_score: item.final_score, new_answer: revision, answer_type: item.round, language,
-  }, signal));
+export function compareAnswer(
+  item: TranscriptItem,
+  revision: string,
+  language?: string,
+  signal?: AbortSignal,
+) {
+  return request<ReplayResult>(
+    "/session/replay-compare",
+    jsonInit(
+      {
+        question: item.question,
+        old_answer: item.answer,
+        old_scores: item.scores,
+        old_final_score: item.final_score,
+        new_answer: revision,
+        answer_type: item.round,
+        language,
+      },
+      signal,
+    ),
+  );
 }

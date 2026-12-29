@@ -57,7 +57,7 @@ export function SkillChange({ first, last }: { first: TranscriptItem[]; last: Tr
     </div>
   );
 }
-function Trend({ reports }: { reports: UserReportItem[] }) {
+export function Trend({ reports }: { reports: UserReportItem[] }) {
   const scores = reports
     .slice(0, 10)
     .map((r) => r.report.overall_score)
@@ -118,7 +118,7 @@ export function PracticeSignals({
       <Panel className="signal">
         <h2>
           <Activity />
-          Interview readiness
+          Interview average
         </h2>
         {latest ? (
           <>

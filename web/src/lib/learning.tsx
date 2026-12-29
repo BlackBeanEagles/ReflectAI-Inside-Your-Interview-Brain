@@ -6,7 +6,13 @@ import type { ReplayResult, TranscriptItem, UserReportItem, ATSScoreResponse, Cl
 import { readJson, writeJson, remove } from "./safe-storage";
 import { focusItem, goal, guidance } from "./rubric";
 
-export type Revision = { id: string; original: TranscriptItem; answer: string; result: ReplayResult };
+export type Revision = {
+  id: string;
+  focusKey?: string;
+  original: TranscriptItem;
+  answer: string;
+  result: ReplayResult;
+};
 function useWorkspace() {
   const { token, user } = useAuth();
   const memoryKey = "reflectai_goal_" + (user?.id ?? "guest");
@@ -45,6 +51,7 @@ function useWorkspace() {
   const [saved, setSaved] = useState<UserReportItem[]>([]);
   const [pending, setPending] = useState(!!token);
   const [unavailable, setUnavailable] = useState(false);
+  const [profiles, setProfiles] = useState<Record<string, CleanedResume>>({});
   const [recent, setRecent] = useState<UserReportItem[]>([]);
   const [revisions, setRevisions] = useState<Revision[]>([]);
   useEffect(() => {
@@ -64,12 +71,15 @@ function useWorkspace() {
       active = false;
     };
   }, [token]);
-  const reports = [...new Map([...recent, ...saved].map((r) => [r.session_id, r])).values()];
+  const reports = [
+    ...recent,
+    ...saved.filter((r) => !recent.some((v) => v.session_id === r.session_id)),
+  ].filter((r) => r.report.total_questions > 0);
   const latest = reports[0];
   const focus = focusItem(latest?.report.transcript ?? []);
   const [lastRevision, setLastRevision] = useState<Revision | null>(null);
   const revision = lastRevision;
-  const target = revision ? goal(revision.original) : null;
+  const target = revision ? goal(revision.original, revision.focusKey) : null;
   const after = target && revision ? revision.result.new_scores?.[target.key] : undefined;
   const done = target && after != null ? after >= target.target : false;
   const next =
@@ -77,7 +87,7 @@ function useWorkspace() {
       ? done && revision.result.new_scores
         ? goal({ ...revision.original, scores: revision.result.new_scores })
         : target
-      : memory
+      : memory && !recent.length
         ? { key: memory.next, tip: guidance[memory.next] }
         : focus
           ? goal(focus)
@@ -115,9 +125,29 @@ function useWorkspace() {
     done,
     pending,
     unavailable,
-    addReport: (r: UserReportItem) => {
+    profiles,
+    addReport: (r: UserReportItem, sessionProfile?: CleanedResume | null) => {
+      if (sessionProfile)
+        setProfiles((prev) =>
+          Object.fromEntries([
+            ...Object.entries(prev)
+              .filter(([id]) => id !== r.session_id)
+              .slice(-19),
+            [r.session_id, sessionProfile],
+          ]),
+        );
       setRecent((rows) => [r, ...rows.filter((x) => x.session_id !== r.session_id)].slice(0, 20));
-      setLastRevision(null);
+      setLastRevision((current) =>
+        current &&
+        r.report.transcript?.some(
+          (it, i) =>
+            current.id === r.session_id + "-" + i &&
+            it.question === current.original.question &&
+            it.answer === current.original.answer,
+        )
+          ? current
+          : null,
+      );
     },
     record: (r: Revision) => {
       setLastRevision(r);

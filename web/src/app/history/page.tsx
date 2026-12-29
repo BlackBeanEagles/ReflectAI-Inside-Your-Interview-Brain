@@ -1,9 +1,11 @@
 "use client";
+import { localDate } from "@/lib/growth";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import * as api from "@/lib/api";
+import { historyMatch } from "@/lib/growth";
 import { useLearning } from "@/lib/learning";
 import { useAuth } from "@/lib/auth-context";
 import { friendlyError, usePageTitle } from "@/lib/hooks";
@@ -46,17 +48,60 @@ export default function HistoryPage() {
   }, [token]);
 
   const { recent } = useLearning()!;
+  const [query, setQuery] = useState("");
+  const [round, setRound] = useState("");
+  const shown = (r: UserReportItem) => historyMatch(r, query, round);
+  const combined = [
+    ...recent,
+    ...(history ?? []).filter((r) => !recent.some((t) => t.session_id === r.session_id)),
+  ];
+  const filters = combined.length > 0 && (
+    <section className="report-search" aria-label="Filter reports">
+      <label>
+        Find an interview
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Question, answer, skill or date"
+        />
+      </label>
+      <label>
+        Round
+        <select value={round} onChange={(e) => setRound(e.target.value)}>
+          <option value="">All rounds</option>
+          <option value="hr">HR</option>
+          <option value="technical">Technical</option>
+          <option value="stress">Stress</option>
+        </select>
+      </label>
+      <span role="status">
+        {combined.filter(shown).length} of {combined.length} interviews
+      </span>
+      {(query || round) && (
+        <button
+          className="inline-action"
+          onClick={() => {
+            setQuery("");
+            setRound("");
+          }}
+        >
+          Clear filters
+        </button>
+      )}
+    </section>
+  );
   const local = recent.filter((r) => !history?.some((h) => h.session_id === r.session_id));
-  const thisVisit = local.length > 0 && (
+  const thisVisit = local.some(shown) && (
     <section className="space-y-3">
       <h2 className="ri-title">This visit</h2>
       <p className="hint">These reports are available in this workspace until refresh or sign-out.</p>
-      {local.map((item, i) => (
+      {local.filter(shown).map((item, i) => (
         <Card key={item.session_id}>
           <details open={i === 0}>
             <summary className="text-sm font-semibold mb-4">
-              Interview {local.length - i} · {item.report.total_questions} answers ·{" "}
-              {item.report.overall_score.toFixed(1)}/10
+              {localDate(item.created_at, true)} · {item.report.total_questions} evaluated ·{" "}
+              {item.report.total_questions ? item.report.overall_score.toFixed(1) + "/10" : "Not evaluated"}
             </summary>
             <ReportView report={item.report} sessionId={item.session_id} />
           </details>
@@ -68,6 +113,7 @@ export default function HistoryPage() {
     return (
       <div className="space-y-6">
         <h1 className="ri-display">History &amp; reports</h1>
+        {filters}
         {thisVisit}
         <Link href="/practice" className="action">
           New interview
@@ -126,13 +172,16 @@ export default function HistoryPage() {
   const chronological = history ? [...history].reverse() : [];
   const chartData = chronological.map((item, i) => ({
     index: i + 1,
-    Overall: item.report.overall_score,
+    Overall: item.report.total_questions ? item.report.overall_score : null,
     HR: item.report.hr_score,
     Technical: item.report.technical_score,
     Stress: item.report.stress_score,
   }));
 
-  const overallScores = chronological.map((h) => h.report.overall_score).filter((v) => v != null);
+  const overallScores = chronological
+    .filter((h) => h.report.total_questions > 0)
+    .map((h) => h.report.overall_score)
+    .filter((v) => v != null);
   const avg = overallScores.length ? overallScores.reduce((a, b) => a + b, 0) / overallScores.length : null;
   const best = overallScores.length ? Math.max(...overallScores) : null;
   const latest = overallScores.length ? overallScores[overallScores.length - 1] : null;
@@ -149,6 +198,7 @@ export default function HistoryPage() {
         </p>
       </div>
 
+      {filters}
       {thisVisit}
       <SecondaryButton onClick={loadHistory} disabled={loading}>
         {loading ? "Refreshing…" : "Refresh history"}
@@ -180,7 +230,7 @@ export default function HistoryPage() {
 
           <Card>
             <h3 className="font-bold text-sm mb-3">Score trend across your saved sessions</h3>
-            {chartData.length >= 1 ? (
+            {overallScores.length >= 2 ? (
               <ScoreTrendChart data={chartData} />
             ) : (
               <p className="text-sm text-ri-text-mute">Not enough scored sessions yet to plot a trend.</p>
@@ -206,9 +256,10 @@ export default function HistoryPage() {
             <h3 className="mb-3 text-sm font-bold">Your sessions</h3>
             <ol className="space-y-2">
               {[...chronological].reverse().map((item, i) => {
+                if (!shown(item)) return null;
                 const n = chronological.length - i;
                 const isOpen = expanded === item.session_id;
-                const overall = item.report.overall_score;
+                const overall = item.report.total_questions ? item.report.overall_score : null;
                 const panelId = `session-detail-${item.session_id}`;
                 return (
                   <li key={item.session_id}>
@@ -220,12 +271,12 @@ export default function HistoryPage() {
                         className="ri-focus grid w-full grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-ri-surface-alt sm:grid-cols-[2.5rem_9rem_4.5rem_1fr_auto]"
                       >
                         <span className="text-xs tabular-nums text-ri-text-mute">#{n}</span>
-                        <span className="text-sm">{item.created_at.slice(0, 16).replace("T", " ")}</span>
+                        <span className="text-sm">{localDate(item.created_at, true)}</span>
                         <span
                           className="text-sm font-semibold tabular-nums"
-                          style={{ color: scoreColor(overall) }}
+                          style={{ color: overall == null ? undefined : scoreColor(overall) }}
                         >
-                          {overall != null ? overall.toFixed(1) : "N/A"}
+                          {overall != null ? overall.toFixed(1) : "Not evaluated"}
                         </span>
                         <span className="col-span-2 min-w-0 sm:col-span-1">
                           <RoundPath

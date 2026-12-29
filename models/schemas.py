@@ -340,6 +340,12 @@ class FeedbackDetail(BaseModel):
     improvement: str
 
 
+class PracticeSignal(BaseModel):
+    """An evaluator observation tied to one verified rubric excerpt."""
+    kind: Literal["ownership", "outcome", "example", "tradeoff", "reasoning", "sequence", "coverage"]
+    skill: str = Field(min_length=1, max_length=50)
+
+
 class EvaluateResponse(BaseModel):
     """
     Output schema for /evaluate-answer.
@@ -355,6 +361,7 @@ class EvaluateResponse(BaseModel):
     score_label: str
     feedback:    FeedbackDetail
     evidence:    Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    practice_signal: Optional[PracticeSignal] = None
     error:       bool = False
 
 
@@ -493,6 +500,7 @@ class AddInteractionRequest(BaseModel):
     final_score: float
     feedback:    FeedbackDetail
     evidence:    Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    practice_signal: Optional[PracticeSignal] = None
     response_time_seconds: Optional[float] = None
     # Present only when this answer was recorded by voice — see
     # services/voice_analysis.py. Typed answers simply omit this.
@@ -546,6 +554,7 @@ class TranscriptItem(BaseModel):
     scores: Dict[str, float] = Field(default_factory=dict)
     feedback: Dict[str, str] = Field(default_factory=dict)
     evidence: Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    practice_signal: Optional[PracticeSignal] = None
 
 
 class ReportResponse(BaseModel):

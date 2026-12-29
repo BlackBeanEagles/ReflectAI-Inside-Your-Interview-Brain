@@ -36,7 +36,9 @@ import Link from "next/link";
 import { AIOrb, InterviewStatus, AudioWaveform, type OrbState } from "@/components/AIOrb";
 import { Brand } from "@/components/Brand";
 import { useLearning } from "@/lib/learning";
-import { label } from "@/lib/rubric";
+import { label, guidance } from "@/lib/rubric";
+import Retry, { EvidenceNotes } from "@/components/Retry";
+import { mission } from "@/lib/growth";
 import { usePageTitle } from "@/lib/hooks";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -154,6 +156,8 @@ function InterviewSessionInner() {
   const { health } = useHealth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const selected = searchParams.get("focus");
+  const focusSkill = selected && Object.hasOwn(guidance, selected) ? selected : workspace.next?.key;
 
   // A reset-password email currently links to /?reset_token=... (see
   // reset-password/page.tsx for why) -- catch that here and forward it to
@@ -194,6 +198,7 @@ function InterviewSessionInner() {
   const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
   const [interviewComplete, setInterviewComplete] = useState(false);
   const [completionNotice, setCompletionNotice] = useState("");
+  const [answerId, setAnswerId] = useState<string | null>(null);
   const [storedCount, setStoredCount] = useState(0);
   const [nextLoading, setNextLoading] = useState(false);
   const [interviewError, setInterviewError] = useState<string | null>(null);
@@ -307,7 +312,7 @@ function InterviewSessionInner() {
     try {
       const langValue = language !== "English" ? language : null;
       const roleValue = role.trim() || null;
-      const focus = useFocus ? (workspace.next?.key ?? "") : "";
+      const focus = useFocus ? (focusSkill ?? "") : "";
       setActiveFocus(focus);
 
       const { session_id } = await api.startSession(
@@ -322,6 +327,7 @@ function InterviewSessionInner() {
           sessionId: session_id,
         },
         signal,
+        token,
       );
 
       if (!cleanedData.skills.length && !cleanedData.projects.length && !cleanedData.experience.length) {
@@ -538,6 +544,7 @@ function InterviewSessionInner() {
           language: langValueRef.current,
         },
         signal,
+        token,
       );
 
       if (result.should_end) {
@@ -700,6 +707,7 @@ function InterviewSessionInner() {
         return;
       }
       if (round === "hr") setHrScores((n) => Math.min(2, n + 1));
+      setAnswerId(null);
       setEvalResult(result);
       setEvaluated(true);
       if (!result.error) {
@@ -728,22 +736,27 @@ function InterviewSessionInner() {
         setScoreHistory((h) => [...h, result.final_score]);
 
         try {
-          await api.addInteraction({
-            session_id: sessionId,
-            question: currentQuestion,
-            answer: answer.trim(),
-            round_type: round,
-            scores: result.scores,
-            final_score: result.final_score,
-            feedback: result.feedback,
-            evidence: result.evidence,
-            response_time_seconds: responseTime,
-            voice_analysis: voiceAnalysis || undefined,
-          });
+          await api.addInteraction(
+            {
+              session_id: sessionId,
+              question: currentQuestion,
+              answer: answer.trim(),
+              round_type: round,
+              scores: result.scores,
+              final_score: result.final_score,
+              feedback: result.feedback,
+              evidence: result.evidence,
+              practice_signal: result.practice_signal,
+              response_time_seconds: responseTime,
+              voice_analysis: voiceAnalysis || undefined,
+            },
+            token,
+          );
           // storedCount is only ever the count of answers actually SAVED --
           // it labels "N answers saved to this session", so it stays tied to
           // the call succeeding. UI that means "has answered anything" gates
           // on scoreHistory.length instead.
+          setAnswerId(sessionId + "-" + storedCount);
           setStoredCount((c) => c + 1);
         } catch {
           setSaveWarning(true);
@@ -792,7 +805,10 @@ function InterviewSessionInner() {
         throw new Error(
           "No saved answers were returned. Your session may have expired. Start a new interview to continue.",
         );
-      workspace.addReport({ report: result, session_id: sessionId, created_at: new Date().toISOString() });
+      workspace.addReport(
+        { report: result, session_id: sessionId, created_at: new Date().toISOString() },
+        cleaned,
+      );
       clearSavedSession();
       silence();
       setReport(result);
@@ -922,7 +938,7 @@ function InterviewSessionInner() {
       />
     );
     return (
-      <div className="interview-room ri-enter space-y-5">
+      <div className="interview-room ri-enter space-y-5" data-persona={round}>
         <div className="flex items-center justify-between gap-3 border-b border-ri-border pb-4">
           <Brand />
           <span className="text-xs text-ri-text-mute">
@@ -1131,6 +1147,13 @@ function InterviewSessionInner() {
                       </span>
                     </div>
                     <p className="question">{currentQuestion}</p>
+                    <p className="round-nudge">
+                      {round === "hr"
+                        ? "Describe your part in one specific situation."
+                        : round === "technical"
+                          ? "Explain your choice, its cost and the alternative."
+                          : "Give the short answer first, then a reason."}
+                    </p>
                     <button
                       disabled={locked}
                       onClick={() => readQuestion(currentQuestion)}
@@ -1154,7 +1177,7 @@ function InterviewSessionInner() {
                         placeholder="Type your answer, or record it below…"
                         rows={4}
                         onSubmit={() => {
-                          if (!evaluated && !evalLoading && answer.trim()) handleEvaluate();
+                          if (!evaluated && !locked && answer.trim()) handleEvaluate();
                         }}
                         hint={
                           <>
@@ -1194,7 +1217,16 @@ function InterviewSessionInner() {
                           </SecondaryButton>
                         )}
                         {recording && liveStream && <AudioWaveform stream={liveStream} />}
-                        {audioBlob && !recording && <AudioPreview blob={audioBlob} />}
+                        {audioBlob && !recording && (
+                          <>
+                            <span className="hint" role="status">
+                              {voiceAnalysis
+                                ? "Transcript ready · review the text before submitting."
+                                : "Recording complete · listen back or transcribe to edit."}
+                            </span>
+                            <AudioPreview blob={audioBlob} />
+                          </>
+                        )}
                         {audioBlob && !recording && (
                           <SecondaryButton onClick={transcribeRecording} disabled={locked}>
                             {transcribing ? "Transcribing…" : "Transcribe into answer"}
@@ -1212,8 +1244,8 @@ function InterviewSessionInner() {
                             ` · ${voiceAnalysis.pace.words_per_minute.toFixed(0)} wpm (${voiceAnalysis.pace.pace_label})`}
                           {voiceAnalysis.pauses &&
                             ` · ${voiceAnalysis.pauses.pause_count} pause${voiceAnalysis.pauses.pause_count !== 1 ? "s" : ""}`}
-                          {` · confidence ${voiceAnalysis.confidence.confidence_score.toFixed(1)}/10`}
-                          {" — measured from your recording, not from later edits to the text."}
+                          {` · delivery estimate ${voiceAnalysis.confidence.confidence_score.toFixed(1)}/10`}
+                          {" · based on the original recording and transcript."}
                         </p>
                       )}
                     </div>
@@ -1279,31 +1311,40 @@ function InterviewSessionInner() {
                     aria-label="Answer feedback and scores"
                     className="ri-enter mt-6 space-y-5 border-t border-ri-border pt-5 outline-none"
                   >
-                    {/* Feedback first, scores second. What actually helps someone
-                      improve is "you paused before the result" -- the number is
-                      a summary of that, not a replacement for it. Leading with
-                      the number invites people to read the score and stop. */}
-                    <dl className="ri-stagger space-y-3">
-                      <FeedbackLine Icon={Check} label="Strength" tone="var(--ri-good-line)">
-                        {evalResult.feedback.strength}
-                      </FeedbackLine>
-                      <FeedbackLine Icon={TriangleAlert} label="Weakness" tone="var(--ri-warn-line)">
-                        {evalResult.feedback.weakness}
-                      </FeedbackLine>
-                      <FeedbackLine Icon={Lightbulb} label="Improvement" tone="var(--ri-accent)">
-                        {evalResult.feedback.improvement}
-                      </FeedbackLine>
-                    </dl>
-
-                    {/* Grid, not flex-wrap: there are five panels, so wrapping
-                      leaves the last alone on its row where flex-1 stretches it
-                      to full width -- one giant ring beside two small ones. */}
                     <div className="ri-stagger grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
                       <ScorePanel label="Overall" score={evalResult.final_score} />
                       {Object.entries(evalResult.scores).map(([dim, val]) => (
                         <ScorePanel key={dim} label={dim} score={val} />
                       ))}
                     </div>
+                    <dl className="ri-stagger space-y-3">
+                      <FeedbackLine Icon={Check} label="What worked" tone="var(--ri-good-line)">
+                        {evalResult.feedback.strength}
+                      </FeedbackLine>
+                      <FeedbackLine Icon={TriangleAlert} label="What was missing" tone="var(--ri-warn-line)">
+                        {evalResult.feedback.weakness}
+                      </FeedbackLine>
+                      <FeedbackLine Icon={Lightbulb} label="Try this next" tone="var(--ri-accent)">
+                        {evalResult.feedback.improvement}
+                      </FeedbackLine>
+                    </dl>
+
+                    <EvidenceNotes evidence={evalResult.evidence} answer={answer.trim()} />
+                    {answerId && (
+                      <details className="room-retry">
+                        <summary>Revise this answer now</summary>
+                        <p className="hint">
+                          Optional practice only. The interview continues with your original score.
+                        </p>
+                        <Retry
+                          key={answerId}
+                          open
+                          id={answerId}
+                          item={{ question: currentQuestion, answer: answer.trim(), round, ...evalResult }}
+                          language={language}
+                        />
+                      </details>
+                    )}
                     <ScoreVerdict
                       key={currentQuestion}
                       sessionId={sessionId}
@@ -1440,10 +1481,16 @@ function InterviewSessionInner() {
                   : "Start with two behavioural questions. A technical lead will explore your projects. A short pressure round may follow if technical scores dip."}{" "}
                 You can finish after one saved answer.
               </p>
-              {workspace.next && (
+              {focusSkill && useFocus && (
+                <div className="mission-summary">
+                  <b>{mission(focusSkill).title}</b>
+                  <p>{mission(focusSkill).exercise}</p>
+                </div>
+              )}
+              {focusSkill && (
                 <label className="text-sm flex items-center gap-2">
                   <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} />
-                  Focus on {label(workspace.next.key)} from your last practice
+                  Focus on {label(focusSkill)} {selected ? "for this interview" : "from your last practice"}
                 </label>
               )}
             </div>

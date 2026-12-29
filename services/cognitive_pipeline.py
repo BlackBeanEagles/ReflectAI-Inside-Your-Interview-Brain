@@ -368,32 +368,19 @@ def _cognitive_coach_llm(
     language: Optional[str] = None,
 ) -> str:
     """Week 5 Day 6 — short narrative; template fallback if LLM unavailable."""
-    payload = {
-        "thinking_fingerprint": fingerprint,
-        "thinking_style": style,
-        "mean_impulsivity_0_1": mean_imp,
-        "biases": biases,
-        "behavioral_context": (behavioral_summary or "")[:400],
-    }
+    # Keep legacy fields on the wire. The narrative only needs answer-level
+    # indicators. Timing includes reading, typing and editing.
+    payload = {key: fingerprint[key] for key in ("analytical_depth", "clarity", "consistency")
+               if key in fingerprint}
     language_line = f"\nWrite your response in {language}." if language else ""
-    prompt = f"""You are an AI cognitive coach (Week 5).
-Given structured session signals (JSON), write 2-4 sentences: how this candidate thinks,
-how they decide under pressure, and one concrete improvement habit.
-Avoid repeating JSON keys verbatim; write flowing prose. Under 120 words.{language_line}
-
-DATA JSON:
-{json.dumps(payload, indent=2)}
-"""
+    prompt = f"""Write one short practice exercise for the next interview, using these
+approximate answer-level indicators as context. Give a specific editing instruction and a
+way to check the result. Do not infer habits, motives, personality, bias, or thought processes.
+Use no invented facts or scores. Under 60 words.{language_line}
+{json.dumps(payload)}"""
     raw = call_llm(prompt, purpose="coach")
-    if raw.startswith(LLM_ERROR_PREFIXES):
-        return (
-            f"Thinking style leans '{style}' with fingerprint depth "
-            f"{fingerprint.get('analytical_depth')}, impulsivity {fingerprint.get('impulsivity')}, "
-            f"and clarity {fingerprint.get('clarity')}. "
-            f"Session impulsivity index is {mean_imp:.2f} (0=analytical, 1=reactive). "
-            f"Notable bias themes: {', '.join(biases) if biases else 'none flagged heuristically'}. "
-            f"Practice structured explanations and pause briefly before committing to absolute claims."
-        )
+    if not raw.strip() or raw.startswith(LLM_ERROR_PREFIXES):
+        return "Choose one answer. State the decision, explain its reason, then check that you described the outcome."
     return raw.strip()
 
 

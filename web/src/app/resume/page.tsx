@@ -19,6 +19,13 @@ export default function ResumeAnalysisPage() {
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [cleaned, setCleaned] = useState<CleanedResume | null>(null);
+  const missing = cleaned
+    ? [
+        !cleaned.skills.length && "skills",
+        !cleaned.projects.length && "projects",
+        !cleaned.experience.length && "experience",
+      ].filter(Boolean)
+    : [];
   const cleanedRef = useResultFocus<HTMLDivElement>(cleaned !== null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -197,6 +204,20 @@ export default function ResumeAnalysisPage() {
                 PDFs.
               </Alert>
             )}
+            <div className="profile-audit">
+              <h3>Before you practise</h3>
+              <p>
+                {missing.length
+                  ? "No entries detected for " +
+                    missing.join(", ") +
+                    ". Check the headings, edit the source and review again."
+                  : "Check names, responsibilities and dates. Correct the source and review again if anything is missing."}
+              </p>
+              <p>
+                These are the sections available to the interviewer. Use this same résumé when you start
+                practice.
+              </p>
+            </div>
             <div className="document-sections text-sm">
               <div>
                 <p className="font-semibold text-ri-text-mute mb-1">Skills ({cleaned.skills.length})</p>
@@ -232,6 +253,9 @@ export default function ResumeAnalysisPage() {
             </div>
 
             <div className="mt-5 pt-4 border-t border-ri-border flex flex-wrap gap-4">
+              <Link className="inline-action" href="/practice">
+                Set up an interview →
+              </Link>
               <Link className="quiet-action" href="/ats">
                 Match a job posting
               </Link>

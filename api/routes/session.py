@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
 from api.routes.auth import get_optional_user
+from api.routes.session_access import check_session_access as _check_session_access
 from models.schemas import (
     SessionStartRequest,
     SessionStartResponse,
@@ -44,24 +45,6 @@ from services.replay_learning import compare_answer_versions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/session", tags=["Session"])
-
-
-def _check_session_access(session_id: str, current: Optional[dict]) -> None:
-    """
-    Guard against one user reading/wiping/regenerating another user's
-    session by guessing or leaking a session_id (IDOR).
-
-    Sessions created while logged in (session.user_id is set) are only
-    accessible to that same user's Bearer token. Anonymous sessions
-    (user_id=None) keep working via session_id alone — that's the
-    documented anonymous-use model (see /session/start), not a gap.
-    """
-    owner_id = session_manager.get_session_user_id(session_id)
-    if owner_id is not None and (not current or current.get("user_id") != owner_id):
-        raise HTTPException(
-            status_code=403,
-            detail="You do not have access to this session.",
-        )
 
 
 # ─── POST /session/start ──────────────────────────────────────────────────────
@@ -96,13 +79,14 @@ def start_session(
 # ─── POST /session/add-interaction ───────────────────────────────────────────
 
 @router.post("/add-interaction")
-def add_interaction(request: AddInteractionRequest):
+def add_interaction(request: AddInteractionRequest, current=Depends(get_optional_user)):
     """
     Store one evaluated interview answer into the session history.
 
     This is called automatically by the frontend after each successful
     /evaluate-answer response.
     """
+    _check_session_access(request.session_id, current)
     interaction = session_manager.add_interaction(
         session_id  = request.session_id,
         question    = request.question,
@@ -118,6 +102,7 @@ def add_interaction(request: AddInteractionRequest):
         response_time_seconds=request.response_time_seconds,
         voice_analysis=request.voice_analysis,
         evidence=request.evidence,
+        practice_signal=request.practice_signal.model_dump() if request.practice_signal else None,
     )
     if session_manager.has_store_consent(request.session_id):
         db.save_interaction(request.session_id, interaction,
@@ -245,6 +230,7 @@ def _build_transcript(history: list) -> list:
             "final_score": float(item.get("final_score") or 0.0),
             "scores": item.get("scores") or {},
             "evidence": item.get("evidence") or {},
+            "practice_signal": item.get("practice_signal"),
             "feedback": {
                 k: v for k, v in (item.get("feedback") or {}).items()
                 if isinstance(v, str) and v.strip()

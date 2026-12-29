@@ -63,7 +63,7 @@ const details = [
   ],
   [
     "Patterns across answers",
-    "Do you jump from the problem to the result? Compare structure, clarity and depth across the answers assessed on each skill.",
+    "Follow a question through your Intelligence Map. Answer DNA links recurring feedback to your own words. Select a skill to compare the answers behind its score.",
   ],
   [
     "A second attempt",
@@ -117,8 +117,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             interview <em>brain.</em>
           </h1>
           <p className="subtitle">
-            Turn your résumé into a mock interview. Find the gaps in your answers, try again and see what
-            changed.
+            Turn your résumé into a mock interview. Find recurring gaps, revise an answer and track how your
+            skills change.
           </p>
           <div className="hero-links">
             <Link href="/practice" className="action">

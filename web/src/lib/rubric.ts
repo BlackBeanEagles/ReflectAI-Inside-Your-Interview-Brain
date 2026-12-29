@@ -17,10 +17,13 @@ export const guidance: Record<string, string> = {
 export function label(name: string) {
   return name.replaceAll("_", " ").replace(/^./, (s) => s.toUpperCase());
 }
-export function goal(item: TranscriptItem) {
-  const entry = Object.entries(item.scores)
-    .filter(([, n]) => Number.isFinite(n))
-    .sort(([, a], [, b]) => a - b)[0];
+export function goal(item: TranscriptItem, focusKey?: string) {
+  const entry =
+    focusKey && Number.isFinite(item.scores[focusKey])
+      ? ([focusKey, item.scores[focusKey]] as const)
+      : Object.entries(item.scores)
+          .filter(([, n]) => Number.isFinite(n))
+          .sort(([, a], [, b]) => a - b)[0];
   if (!entry) return null;
   const [key, score] = entry;
   return { key, score, target: Math.min(10, score + 1), tip: guidance[key] || item.feedback.improvement };

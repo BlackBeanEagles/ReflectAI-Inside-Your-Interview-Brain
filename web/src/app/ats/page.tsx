@@ -294,10 +294,23 @@ export default function AtsScorePage() {
             <div className="mt-6 space-y-3 border-t border-ri-border pt-5">
               <h3 className="ri-title">From résumé to interview</h3>
               {result.matched_keywords.slice(0, 3).map((k) => (
-                <p key={k.keyword} className="text-sm">
-                  Where did you use <strong>{k.label || k.keyword}</strong>, and how did you decide it was the
-                  right choice?
-                </p>
+                <details className="requirement" key={k.keyword}>
+                  <summary>{k.label || k.keyword} · prepare two answers</summary>
+                  <p>
+                    <b>Technical</b> · Where would you use {k.label || k.keyword}, and which alternative would
+                    you rule out?
+                  </p>
+                  <p>
+                    <b>Behavioural</b> · Describe a time you explained a decision involving{" "}
+                    {k.label || k.keyword} to a teammate. What did you do?
+                  </p>
+                  <p className="hint">
+                    Practice prompts based on a matched term. Use a project you can verify.
+                  </p>
+                  <Link href="/practice?focus=depth" className="inline-action">
+                    Practise technical reasoning →
+                  </Link>
+                </details>
               ))}
               {result.missing_keywords.length > 0 && (
                 <p className="hint">
@@ -306,7 +319,8 @@ export default function AtsScorePage() {
                     .slice(0, 3)
                     .map((k) => k.label || k.keyword)
                     .join(", ")}
-                  . A missing term may reflect different wording. Only add skills you can support.
+                  . A missing term may reflect different wording. If it is new to you, practise explaining a
+                  related skill and how you would close the gap. Only add skills you can support.
                 </p>
               )}
               <Link href="/predict" className="inline-action">

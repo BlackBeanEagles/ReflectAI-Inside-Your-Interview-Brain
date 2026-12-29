@@ -94,7 +94,7 @@ export function AnswerStudy() {
         </p>
         {retry
           ? "Now we know what you changed and how much faster the page loaded."
-          : "What did you do personally? Name one decision and the result."}
+          : "“We” leaves your role unclear. Name one decision you made and its result."}
         <button onClick={() => setRetry(!retry)}>
           {retry ? "See first answer" : "See the revision"}
           <ArrowRight size={15} />
@@ -134,7 +134,7 @@ export function Example() {
             <Layers size={18} />
           </span>
           <h2>Replay studio</h2>
-          <span className="sample">Sample session</span>
+          <span className="sample">Illustrative scores</span>
           <div className="stepper">
             <button aria-label="Previous example" onClick={() => setIndex((index + 2) % 3)}>
               <ChevronLeft size={16} />

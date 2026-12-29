@@ -34,6 +34,8 @@ import logging
 from typing import Dict, Optional
 
 from utils.llm import call_llm
+from models.schemas import PracticeSignal
+from pydantic import ValidationError
 from services.evaluation_logic import (
     EMPTY_ANSWER_SCORE, EMPTY_ANSWER_FEEDBACK,
     TOO_SHORT_SCORE, TOO_SHORT_FEEDBACK,
@@ -129,6 +131,8 @@ Instructions:
 - Write one sentence for Improvement that targets the lowest scoring criterion with a concrete action.
 - Be strict, fair, and consistent
 - Address the specific words in the answer without inventing facts.
+- Choose at most one gap directly supported by the answer and weakness. Use ownership (unclear personal action), outcome (unsupported result), example (no concrete example), tradeoff (alternative not weighed), reasoning (decision unexplained), sequence (unclear order), or coverage (part of question unanswered).
+- For Practice signal, return the gap code and the relevant criterion identifier from {", ".join(c["name"] for c in criteria)} in English. Use NONE if no clear gap or no supporting excerpt. Do not infer personality.
 - For each Evidence line copy a short exact excerpt without quotes, then a pipe and your interpretation. If no excerpt supports a score use NONE.
 - Do NOT invent facts or example numbers, including in improvement suggestions.
 - Keep each feedback line under 28 words. Address the candidate as you.
@@ -138,7 +142,7 @@ Output EXACTLY in this format (nothing else before or after):
 Final Score: [average]
 Strength: [one sentence]
 Weakness: [one sentence]
-Improvement: [one sentence]\n{evidence_lines}"""
+Improvement: [one sentence]\n{evidence_lines}\nPractice signal: [gap code] | [criterion identifier]"""
 
 
 # ─── Response Parser ──────────────────────────────────────────────────────────
@@ -359,6 +363,16 @@ def evaluate_answer(
         if excerpt and excerpt != "NONE" and excerpt in answer and reason.strip():
             verified[criterion["name"]] = {"quote": excerpt, "reason": reason.strip()}
     result["evidence"] = verified
+    # This optional observation must never invalidate an otherwise usable score.
+    kind, _, skill = _parse_text_line(raw_response, "Practice signal").partition("|")
+    skill = skill.strip().lower().replace(" ", "_")
+    if skill in verified and not result.get("error"):
+        try:
+            signal = PracticeSignal(kind=kind.strip().lower(), skill=skill)
+        except ValidationError:
+            pass
+        else:
+            result["practice_signal"] = signal.model_dump()
     logger.info(
         "Evaluator: final_score=%.1f (%s) | dims=%s",
         result["final_score"],

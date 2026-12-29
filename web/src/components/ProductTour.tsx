@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import {
+  GitFork,
   MessageSquareText,
   Repeat2,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import room from "../../public/room.png";
 import feedback from "../../public/feedback.png";
 import report from "../../public/report.png";
 import replay from "../../public/replay.png";
+import map from "../../public/intelligence.png";
 
 const screens = [
   {
@@ -53,6 +55,14 @@ const screens = [
     name: "Report",
     icon: ChartNoAxesColumn,
     description: "Trace the overall score back to the individual criteria and pick an answer to retry.",
+  },
+  {
+    key: "map",
+    image: map,
+    name: "Intelligence map",
+    icon: GitFork,
+    description:
+      "Trace a question to a project, inspect your exact words and see how the feedback informs your next mission.",
   },
   {
     key: "replay",
