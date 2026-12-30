@@ -146,3 +146,15 @@ non-goal while running everything for free.
 - Neither is required to launch — just something to revisit once you have
   actual users and are ready to talk about charging them (this session
   deliberately left billing out of scope).
+
+## Interview workspace release
+
+This update uses the existing web and FastAPI projects. No new public key, environment variable, package or database migration is needed. Keep the existing production branch on main while the feature branch is under review.
+
+1. Run the tests in web/README.md, then run python -m pytest from the repository root. On an isolated service, configure the same provider variables and a disposable database. Run one FastAPI worker because session state lives in that process. Set a stable JWT_SECRET_KEY on the server. Set ALLOWED_ORIGINS to the exact client origin for the environment.
+2. Test the updated backend first. GET /health should return indexed_saves true. POST /session/add-interaction accepts an optional expected_count equal to the number of confirmed answers. The server acknowledges an identical retry at the last position without a second database write. A different write to that position returns 409. An expired interview returns 404. Existing clients can omit the field. A confirmed save means the live interview accepted it. Database storage remains best-effort with consent.
+3. Build the Vercel preview from web with NEXT_PUBLIC_API_BASE pointing to the intended test service. Do not broaden production CORS to accommodate arbitrary previews. If the API lacks the capability flag, the new client hides the save retry button. The browser URL for a map link carries no session handle.
+4. Test a sample job match, temporary guest interview, transcript, question review, replay, report download, and opted-in draft restoration. Simulate a lost response and verify one saved answer. On disposable accounts check owner access, opted-out interviews, history deduplication, and deletion. Verify microphone capture and transcription with the configured speech provider.
+5. After approval, release the API and web client together or update the API first. Confirm the production hostname, API readiness and allowed origin, then run a fresh guest session. A backend process restart ends live sessions. Refresh open clients before starting a new interview. If rollback is needed, restore the previously verified client and API builds. No schema rollback is required.
+
+The Docker command suppresses Uvicorn access logs because some paths contain guest session handles. Keep provider and proxy logs free of request bodies, authorization headers, session handles, answer text and file names. The PDF header check is only an initial format check. Keep platform upload and resource limits in force.
