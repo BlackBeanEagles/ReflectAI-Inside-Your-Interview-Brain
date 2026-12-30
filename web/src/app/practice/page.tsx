@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as api from "@/lib/api";
+import { useSharedResume } from "@/lib/resume-context";
 import { useAuth } from "@/lib/auth-context";
 import {
   friendlyError,
@@ -104,6 +105,15 @@ type FetchOpts = {
 // The resume FILE is deliberately not stored -- a File can't be serialised
 // and isn't needed once the backend has parsed it. `cleaned` (the parsed
 // skills/projects/experience) is what every later request actually uses.
+const DRAFT_KEY = "reflectai_interview_draft";
+type Draft = {
+  session: string;
+  position: number;
+  answer: string;
+  pending?: api.AddInteractionPayload;
+  evaluation?: EvaluateResponse;
+};
+
 const SESSION_KEY = "reflectinterview_session_v1";
 
 type PersistedSession = {
@@ -149,7 +159,14 @@ function InterviewSessionInner() {
   const [hrScores, setHrScores] = useState(0);
   const [useFocus, setUseFocus] = useState(true);
   const [activeFocus, setActiveFocus] = useState("");
-  const [saveWarning, setSaveWarning] = useState(false);
+  const [pendingSave, setPendingSave] = useState<api.AddInteractionPayload>();
+  const [saveWarning, setSaveWarning] = useState("");
+  const [missedSave, setMissedSave] = useState(false);
+  const [keepDraft, setKeepDraft] = useState(false);
+  const [draftIssue, setDraftIssue] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState(false);
+  const [confirmSkip, setConfirmSkip] = useState(false);
+  const [transcript, setTranscript] = useState("");
   const [recovering, setRecovering] = useState(false);
   const [micPending, setMicPending] = useState(false);
   const mounted = useRef(true);
@@ -171,9 +188,11 @@ function InterviewSessionInner() {
 
   // ── Setup phase state ──────────────────────────────────────────────────
   const [phase, setPhase] = useState<Phase>("setup");
-  const [resumeMethod, setResumeMethod] = useState<"paste" | "upload">("paste");
-  const [resumeText, setResumeText] = useState("");
-  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const { lastResume } = useSharedResume();
+  const matched = searchParams.get("from") === "match" && jobDescription.trim() ? lastResume : null;
+  const [resumeMethod, setResumeMethod] = useState<"paste" | "upload">(matched?.method ?? "paste");
+  const [resumeText, setResumeText] = useState(matched?.text ?? "");
+  const [resumeFile, setResumeFile] = useState<File | null>(matched?.file ?? null);
 
   const [language, setLanguage] = useState("English");
   const [storeConsent, setStoreConsent] = useState(false);
@@ -403,6 +422,39 @@ function InterviewSessionInner() {
         setActiveFocus(saved.focus ?? "");
         setEvaluated(!!saved.evaluated);
         setRecovering(!!saved.evaluated);
+        try {
+          const draft: Draft | null = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+          if (
+            draft &&
+            draft.session === saved.sessionId &&
+            draft.position === saved.count &&
+            typeof draft.answer === "string" &&
+            !saved.interviewComplete
+          ) {
+            setKeepDraft(true);
+            const pending = draft.pending;
+            if (
+              saved.evaluated &&
+              pending &&
+              pending.session_id === saved.sessionId &&
+              pending.expected_count === saved.storedCount &&
+              pending.question === saved.currentQuestion &&
+              pending.answer === draft.answer.trim() &&
+              draft.evaluation
+            ) {
+              setPendingSave(pending);
+              setSaveWarning("The previous save was interrupted.");
+              setEvalResult(draft.evaluation);
+              setAnswer(draft.answer);
+              setRecovering(false);
+            } else if (!saved.evaluated && draft.answer) {
+              setAnswer(draft.answer);
+              setRestoredDraft(true);
+            }
+          }
+        } catch {
+          /* The profile recovery flow can still continue. */
+        }
         if (!saved.currentQuestion && !saved.interviewComplete)
           setInterviewError("Question generation was interrupted. Retry to continue.");
         setSessionId(saved.sessionId);
@@ -468,7 +520,8 @@ function InterviewSessionInner() {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(snapshot));
     } catch {
-      /* quota or blocked storage -- persistence is a nicety, never a blocker */
+      // Recovery also needs the matching interview handle.
+      queueMicrotask(() => setDraftIssue(true));
     }
   }, [
     MAX_QUESTIONS,
@@ -495,7 +548,39 @@ function InterviewSessionInner() {
     completionNotice,
   ]);
 
+  // Drafts are opt-in and stay in this tab, separate from account storage.
+  useEffect(() => {
+    if (phase !== "interview" || !sessionId) return;
+    let active = true;
+    try {
+      if (!keepDraft || interviewComplete) {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } else {
+        const draft: Draft = {
+          session: sessionId,
+          position: count,
+          answer: evaluated && !pendingSave ? "" : answer,
+          pending: pendingSave,
+          evaluation: pendingSave && evalResult ? evalResult : undefined,
+        };
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      }
+    } catch {
+      queueMicrotask(() => {
+        if (active) setDraftIssue(true);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [phase, sessionId, count, keepDraft, answer, evaluated, interviewComplete, pendingSave, evalResult]);
+
   function clearSavedSession() {
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* Storage unavailable. */
+    }
     try {
       localStorage.removeItem(SESSION_KEY);
     } catch {
@@ -511,6 +596,7 @@ function InterviewSessionInner() {
 
   async function fetchNextQuestion(opts: FetchOpts) {
     silence();
+    if (pendingSave) setMissedSave(true);
     lastFetchOptsRef.current = opts;
     const activeCleaned = opts.cleanedOverride || cleaned;
     const activeSession = opts.sessionOverride || sessionId;
@@ -583,6 +669,10 @@ function InterviewSessionInner() {
       }
 
       setRecovering(false);
+      setPendingSave(undefined);
+      setConfirmSkip(false);
+      setTranscript("");
+      setRestoredDraft(false);
       setVoiceError(null);
       setEvalError(null);
       setCurrentQuestion(result.question);
@@ -619,6 +709,7 @@ function InterviewSessionInner() {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
+      setTranscript("");
       streamRef.current = stream;
       setVoiceAnalysis(null);
       setAudioBlob(null);
@@ -665,13 +756,40 @@ function InterviewSessionInner() {
       if (result.is_error) {
         setVoiceError(result.text);
       } else {
-        setAnswer(result.text);
-        setVoiceAnalysis(result.voice_analysis);
+        // Never replace the candidate's typed draft with a transcript.
+        if (answer.trim()) setTranscript(result.text.trim());
+        else {
+          setAnswer(result.text);
+          setVoiceAnalysis(result.voice_analysis);
+        }
       }
     } catch (err) {
       setVoiceError(friendlyError(err));
     } finally {
       setTranscribing(false);
+    }
+  }
+
+  async function saveEvaluated(payload: api.AddInteractionPayload) {
+    setPendingSave(payload);
+    try {
+      await api.addInteraction(payload, token);
+      setAnswerId(payload.session_id + "-" + payload.expected_count);
+      setStoredCount((c) => c + 1);
+      setSaveWarning("");
+      setPendingSave(undefined);
+    } catch (err) {
+      setSaveWarning(friendlyError(err));
+    }
+  }
+
+  async function retrySave() {
+    if (!pendingSave || locked || !health?.indexed_saves) return;
+    setEvalLoading(true);
+    try {
+      await saveEvaluated(pendingSave);
+    } finally {
+      setEvalLoading(false);
     }
   }
 
@@ -735,34 +853,20 @@ function InterviewSessionInner() {
         // best-effort storage call.
         setScoreHistory((h) => [...h, result.final_score]);
 
-        try {
-          await api.addInteraction(
-            {
-              session_id: sessionId,
-              question: currentQuestion,
-              answer: answer.trim(),
-              round_type: round,
-              scores: result.scores,
-              final_score: result.final_score,
-              feedback: result.feedback,
-              evidence: result.evidence,
-              practice_signal: result.practice_signal,
-              response_time_seconds: responseTime,
-              voice_analysis: voiceAnalysis || undefined,
-            },
-            token,
-          );
-          // storedCount is only ever the count of answers actually SAVED --
-          // it labels "N answers saved to this session", so it stays tied to
-          // the call succeeding. UI that means "has answered anything" gates
-          // on scoreHistory.length instead.
-          setAnswerId(sessionId + "-" + storedCount);
-          setStoredCount((c) => c + 1);
-        } catch {
-          setSaveWarning(true);
-          // Continue adapting but don't block the user
-          // if session storage fails.
-        }
+        await saveEvaluated({
+          session_id: sessionId,
+          expected_count: storedCount,
+          question: currentQuestion,
+          answer: answer.trim(),
+          round_type: round,
+          scores: result.scores,
+          final_score: result.final_score,
+          feedback: result.feedback,
+          evidence: result.evidence,
+          practice_signal: result.practice_signal,
+          response_time_seconds: responseTime,
+          voice_analysis: voiceAnalysis || undefined,
+        });
       }
     } catch (err) {
       if (isAbortError(err)) return;
@@ -773,6 +877,11 @@ function InterviewSessionInner() {
   }
 
   function handleSkip() {
+    if (!confirmSkip && (answer.trim() || audioBlob)) {
+      setConfirmSkip(true);
+      return;
+    }
+    setConfirmSkip(false);
     fetchNextQuestion({
       count,
       round,
@@ -844,7 +953,14 @@ function InterviewSessionInner() {
     silence();
     setRecovering(false);
     setHrScores(0);
-    setSaveWarning(false);
+    setSaveWarning("");
+    setMissedSave(false);
+    setKeepDraft(false);
+    setDraftIssue(false);
+    setRestoredDraft(false);
+    setConfirmSkip(false);
+    setPendingSave(undefined);
+    setTranscript("");
     setInterviewError(null);
     setEvalError(null);
     setVoiceError(null);
@@ -947,10 +1063,10 @@ function InterviewSessionInner() {
           </span>
         </div>
         {activeFocus && <p className="text-sm text-ri-text-mute">Practice focus · {label(activeFocus)}</p>}
-        {saveWarning && (
+        {missedSave && !pendingSave && (
           <Alert kind="error">
             An answer could not be saved. Your report will only include the {storedCount} confirmed answers.
-            Copy your feedback before continuing.
+            Check the report before starting another interview.
           </Alert>
         )}
         {reportError && !interviewComplete && <Alert kind="error">{reportError}</Alert>}
@@ -1146,7 +1262,7 @@ function InterviewSessionInner() {
                             : "Rapid-fire coach"}
                       </span>
                     </div>
-                    <p className="question">{currentQuestion}</p>
+                    <h2 className="question">{currentQuestion}</h2>
                     <p className="round-nudge">
                       {round === "hr"
                         ? "Describe your part in one specific situation."
@@ -1172,7 +1288,10 @@ function InterviewSessionInner() {
                         label="Your answer"
                         value={answer}
                         onChange={(v) => {
-                          if (!evalLoading && !nextLoading && !transcribing) setAnswer(v);
+                          if (!evalLoading && !nextLoading && !transcribing) {
+                            setAnswer(v);
+                            setConfirmSkip(false);
+                          }
                         }}
                         placeholder="Type your answer, or record it below…"
                         rows={4}
@@ -1194,6 +1313,28 @@ function InterviewSessionInner() {
                         }
                       />
 
+                      <label className="draft-opt">
+                        <input
+                          type="checkbox"
+                          checked={keepDraft}
+                          disabled={locked}
+                          onChange={(e) => {
+                            setKeepDraft(e.target.checked);
+                            setRestoredDraft(false);
+                          }}
+                        />
+                        Recover my draft and pending save on refresh in this tab
+                      </label>
+                      {draftIssue && (
+                        <Alert kind="error">
+                          Browser recovery is unavailable. Copy your answer before refreshing.
+                        </Alert>
+                      )}
+                      {restoredDraft && (
+                        <p className="hint" role="status">
+                          Draft restored. Review it before submitting.
+                        </p>
+                      )}
                       <AnswerPacing text={answer} />
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -1234,6 +1375,28 @@ function InterviewSessionInner() {
                         )}
                       </div>
 
+                      {transcript && (
+                        <div className="transcript-review" role="region" aria-label="Recording transcript">
+                          <p className="ri-eyebrow" role="status">
+                            Transcript ready · your draft is unchanged
+                          </p>
+                          <blockquote>{transcript}</blockquote>
+                          <div className="flex gap-2 flex-wrap">
+                            <SecondaryButton
+                              disabled={locked}
+                              onClick={() => {
+                                setAnswer((prev) => [prev.trimEnd(), transcript].filter(Boolean).join("\n"));
+                                setTranscript("");
+                              }}
+                            >
+                              Append transcript
+                            </SecondaryButton>
+                            <SecondaryButton disabled={locked} onClick={() => setTranscript("")}>
+                              Keep typed answer
+                            </SecondaryButton>
+                          </div>
+                        </div>
+                      )}
                       {voiceError && <Alert kind="error">{voiceError}</Alert>}
                       {voiceAnalysis && (
                         <p className="text-xs leading-relaxed text-ri-text-mute">
@@ -1261,10 +1424,24 @@ function InterviewSessionInner() {
                         {evalLoading ? "Evaluating…" : "Evaluate answer"}
                       </PrimaryButton>
                       <SecondaryButton onClick={handleSkip} disabled={locked} className="w-full sm:w-auto">
-                        {nextLoading && !evalLoading ? "Skipping…" : "Skip"}
+                        {nextLoading && !evalLoading
+                          ? "Skipping…"
+                          : confirmSkip
+                            ? "Discard and skip"
+                            : "Skip"}
                       </SecondaryButton>
                     </div>
 
+                    {confirmSkip && (
+                      <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <p role="status" className="hint">
+                          Skipping discards your draft and recording.
+                        </p>
+                        <SecondaryButton disabled={locked} onClick={() => setConfirmSkip(false)}>
+                          Keep answering
+                        </SecondaryButton>
+                      </div>
+                    )}
                     {/* Skipping used to grey the button out for several seconds with
                   no other change on screen -- the question stayed put, so
                   nothing said a request was in flight. The Thinking card only
@@ -1311,10 +1488,34 @@ function InterviewSessionInner() {
                     aria-label="Answer feedback and scores"
                     className="ri-enter mt-6 space-y-5 border-t border-ri-border pt-5 outline-none"
                   >
-                    <div className="ri-stagger grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+                    <div className="review-heading">
+                      <h2 className="editorial">Answer review</h2>
+                      <span className="hint" role="status">
+                        {evalLoading
+                          ? "Saving answer…"
+                          : pendingSave
+                            ? "Save unconfirmed"
+                            : "Saved to this session"}{" "}
+                        · estimates out of 10
+                      </span>
+                    </div>
+                    {pendingSave && !evalLoading && (
+                      <Alert kind="error">
+                        <p>We couldn’t confirm the save. {saveWarning}</p>
+                        <p className="my-2">
+                          Your feedback is here. Continuing may leave this answer out of your report.
+                        </p>
+                        {health?.indexed_saves && (
+                          <SecondaryButton disabled={locked} onClick={retrySave}>
+                            Retry save
+                          </SecondaryButton>
+                        )}
+                      </Alert>
+                    )}
+                    <div className="review-scores">
                       <ScorePanel label="Overall" score={evalResult.final_score} />
                       {Object.entries(evalResult.scores).map(([dim, val]) => (
-                        <ScorePanel key={dim} label={dim} score={val} />
+                        <ScorePanel key={dim} label={label(dim)} score={val} />
                       ))}
                     </div>
                     <dl className="ri-stagger space-y-3">

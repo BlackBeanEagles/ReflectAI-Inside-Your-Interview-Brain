@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Brand } from "./Brand";
 import { Menu, X, UserRound, LogOut, Moon, Search, Sun } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -99,6 +99,14 @@ export default function Nav() {
   const { user, logout } = useAuth();
   const [expanded, setExpanded] = useState<string | null>(null);
   const open = expanded === pathname;
+  const toggle = useRef<HTMLButtonElement>(null);
+  function dismiss(event: React.KeyboardEvent) {
+    if (open && event.key === "Escape") {
+      event.preventDefault();
+      setExpanded(null);
+      toggle.current?.focus();
+    }
+  }
   if (pathname === "/") return null;
   return (
     <>
@@ -106,6 +114,8 @@ export default function Nav() {
         <Brand />
         <button
           className="ri-focus p-2"
+          ref={toggle}
+          onKeyDown={dismiss}
           aria-controls="navigation"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
@@ -114,7 +124,7 @@ export default function Nav() {
           {open ? <X /> : <Menu />}
         </button>
       </div>
-      <aside className={"rail " + (open ? "is-open" : "")} id="navigation">
+      <aside onKeyDown={dismiss} className={"rail " + (open ? "is-open" : "")} id="navigation">
         <Brand />
         <nav aria-label="Workspace">
           <span className="ri-eyebrow">Workspace</span>

@@ -20,14 +20,16 @@ import Retry from "./Retry";
 
 export function IntelligenceMap({
   rows,
+  initial,
   profiles,
   onSkill,
 }: {
   rows: Entry[];
+  initial?: string;
   profiles: Record<string, CleanedResume>;
   onSkill: (key: string) => void;
 }) {
-  const [selection, set] = useState(rows[0].id);
+  const [selection, set] = useState(initial || rows[0].id);
   const [step, open] = useState("Answer");
   const [skill, choose] = useState("");
   const ws = useLearning();
@@ -41,6 +43,7 @@ export function IntelligenceMap({
   const revision = ws?.revisions.find((r) => r.id === row.id);
   const after = key ? revision?.result.new_scores?.[key] : null;
   const repeats = patterns(rows).filter((g) => g.support.some((v) => v.row === row && v.skill === key));
+  const at = note ? item.answer.indexOf(note.quote) : -1;
   const units = [
     {
       title: "Project",
@@ -92,10 +95,29 @@ export function IntelligenceMap({
         </label>
       </div>
       <div className="explore-split">
-        <div className="flow-list" role="group" aria-label="Inspect this answer’s connections">
+        <div
+          className="flow-list"
+          role="group"
+          aria-label="Inspect this answer’s connections"
+          onKeyDown={(event) => {
+            const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+            const index = buttons.indexOf(event.target as HTMLButtonElement);
+            const offset = ["ArrowDown", "ArrowRight"].includes(event.key)
+              ? 1
+              : ["ArrowUp", "ArrowLeft"].includes(event.key)
+                ? -1
+                : 0;
+            if (!offset || index < 0) return;
+            event.preventDefault();
+            const next = buttons[(index + offset + buttons.length) % buttons.length];
+            next.focus();
+            next.click();
+          }}
+        >
           {units.map(({ title, icon: Icon, value }) => (
             <button
               key={title}
+              aria-controls="map-reading"
               aria-label={title + " " + value}
               aria-pressed={step === title}
               onClick={() => open(title)}
@@ -106,8 +128,8 @@ export function IntelligenceMap({
             </button>
           ))}
         </div>
-        <div className="inspector" key={step + row.id}>
-          <p className="ri-eyebrow">
+        <div className="inspector" id="map-reading" key={row.id}>
+          <p className="ri-eyebrow" role="status">
             {step} · {localDate(session.created_at)} · Question {index + 1}
           </p>
           {step === "Project" ? (
@@ -154,7 +176,19 @@ export function IntelligenceMap({
                     : "No project link confirmed."}
                 </p>
               )}
-              {step !== "Retry" && <blockquote>{item.answer}</blockquote>}
+              {step !== "Retry" && (
+                <blockquote className="quoted-answer">
+                  {note && at >= 0 && step !== "Question" ? (
+                    <>
+                      {item.answer.slice(0, at)}
+                      <mark>{note.quote}</mark>
+                      {item.answer.slice(at + note.quote.length)}
+                    </>
+                  ) : (
+                    item.answer
+                  )}
+                </blockquote>
+              )}
               {["Answer", "Skill", "Gap", "Practice"].includes(step) && (
                 <>
                   <div className="skill-tags">
@@ -175,7 +209,7 @@ export function IntelligenceMap({
                   </div>
                   {note && (
                     <p>
-                      <b>“{note.quote}”</b> · {note.reason}
+                      <b>AI interpretation · {key && label(key)}</b> · {note.reason}
                     </p>
                   )}
                   {step === "Skill" && key && (

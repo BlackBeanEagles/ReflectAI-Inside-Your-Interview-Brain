@@ -1,5 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { wordEdits } from "@/lib/edits";
+import { uniqueReports } from "@/lib/growth";
 import { AnswerDNA } from "./Growth";
 import { IntelligenceMap } from "./IntelligenceMap";
 import { Comparison, EvidenceNotes } from "./Retry";
@@ -134,4 +136,38 @@ it("does not turn the fixed short-answer score into multiple weaknesses", () => 
   }));
   expect(patterns(brief).map((p) => p.key)).toEqual(["brief"]);
   expect(patterns(brief.slice(0, 1))).toHaveLength(0);
+});
+
+it("does not count the same account and in-visit interview twice or include empty reports", () => {
+  const empty = { ...session, session_id: "B", report: { ...session.report, total_questions: 0 } };
+  expect(uniqueReports([session, session, empty])).toEqual([session]);
+  expect(originals([session, session])).toHaveLength(2);
+});
+it("requires a search hit in the selected round", () => {
+  const both = { ...session, report: { ...session.report, transcript: [first, { ...second, round: "hr" }] } };
+  expect(historyMatch(both, "TTL", "technical")).toBe(false);
+  expect(historyMatch(both, "TTL", "hr")).toBe(true);
+  expect(historyMatch(both, "technical", "")).toBe(true);
+});
+it("does not turn a standalone skill into a project link", () => {
+  expect(
+    projectRows({ ...profile, projects: ["Redis — data storage"] }, [
+      { ...rows[0], item: { ...first, answer: "I know Redis." } },
+    ])[0].links,
+  ).toEqual([]);
+});
+it("tracks moved words and repeated words without a large allocation", () => {
+  expect(wordEdits("A B A", "B A A")?.added.size).toBe(1);
+  expect(wordEdits("I used C++", "I used C#")?.removed.has(2)).toBe(true);
+  expect(wordEdits("word ".repeat(2000), "word ".repeat(2000))).toBeNull();
+});
+it("opens the requested question and highlights a verified excerpt", () => {
+  const { container } = render(
+    <IntelligenceMap initial={rows[1].id} rows={rows} profiles={{}} onSkill={vi.fn()} />,
+  );
+  expect(screen.getByText(second.question)).toBeVisible();
+  expect(container.querySelector("mark")).toHaveTextContent("cached popular lookups");
+  const btn = screen.getByRole("button", { name: /^Answer / });
+  fireEvent.keyDown(btn, { key: "ArrowRight" });
+  expect(screen.getByRole("button", { name: /^Skill / })).toHaveFocus();
 });

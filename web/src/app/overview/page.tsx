@@ -31,6 +31,16 @@ export default function Overview() {
         <h1 className="ri-display">
           {first ? "Welcome, " + first : latest ? "Your practice so far" : "Your practice space"}
         </h1>
+        {latest && (
+          <p className="source-line">
+            {reports.length} scored {reports.length === 1 ? "interview" : "interviews"} ·{" "}
+            {w.recent.length ? w.recent.length + " this visit" : "Account history"}
+            {w.recent.length > 0 &&
+              reports.length > w.recent.length &&
+              " + " + (reports.length - w.recent.length) + " from account history"}
+            {" · "}Estimates use original answers only
+          </p>
+        )}
       </div>
       {w.unavailable && (
         <Alert kind="error">Saved history is unavailable. You can still practise here.</Alert>
@@ -122,17 +132,19 @@ export default function Overview() {
         </div>
       )}
       {focus && latest && !revision && (
-        <Card>
-          <p className="ri-eyebrow">Revisit question {focusIndex + 1}</p>
-          <h2 className="ri-title text-lg my-3">{focus.question}</h2>
-          <blockquote className="pl-4 border-l-2 border-ri-accent text-sm mb-4">{focus.answer}</blockquote>
-          <p className="hint mb-3">{focus.feedback.weakness}</p>
-          <Retry
-            item={focus}
-            language={latest.report.language ?? undefined}
-            id={latest.session_id + "-" + focusIndex}
-          />
-        </Card>
+        <section id="retry">
+          <Card>
+            <p className="ri-eyebrow">Revisit question {focusIndex + 1}</p>
+            <h2 className="ri-title text-lg my-3">{focus.question}</h2>
+            <blockquote className="pl-4 border-l-2 border-ri-accent text-sm mb-4">{focus.answer}</blockquote>
+            <p className="hint mb-3">{focus.feedback.weakness}</p>
+            <Retry
+              item={focus}
+              language={latest.report.language ?? undefined}
+              id={latest.session_id + "-" + focusIndex}
+            />
+          </Card>
+        </section>
       )}
       {reports.length > 1 && (
         <section className="recent-ledger">

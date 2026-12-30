@@ -88,7 +88,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     storage.remove("reflectinterview_session_v1");
-    if(user)storage.remove("reflectai_goal_"+user.id);
+    try {
+      sessionStorage.removeItem("reflectai_interview_draft");
+    } catch {
+      /* blocked storage */
+    }
+    if (user) storage.remove("reflectai_goal_" + user.id);
     // Clear state first for the same reason: a throwing removeItem must
     // not be able to leave someone logged in after they asked to leave.
     setToken(null);

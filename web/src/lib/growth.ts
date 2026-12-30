@@ -2,8 +2,17 @@ import type { CleanedResume, PracticeSignal, TranscriptItem, UserReportItem } fr
 import { guidance, label, practiceStats } from "./rubric";
 
 export type Entry = { id: string; index: number; session: UserReportItem; item: TranscriptItem };
+// The same interview can arrive from the current visit and the account.
+export function uniqueReports(reports: UserReportItem[]) {
+  const seen = new Set<string>();
+  return reports.filter(({ session_id, report }) => {
+    if (report.total_questions <= 0 || seen.has(session_id)) return false;
+    seen.add(session_id);
+    return true;
+  });
+}
 export function originals(reports: UserReportItem[]): Entry[] {
-  return reports.flatMap((session) =>
+  return uniqueReports(reports).flatMap((session) =>
     (session.report.transcript ?? []).map((item, index) => ({
       id: session.session_id + "-" + index,
       index,
@@ -184,7 +193,12 @@ export function projectRows(profile: CleanedResume | undefined, rows: Entry[]) {
     const skills = profile!.skills.filter((s) => mentions(detail, s));
     const links = rows.flatMap((row) => {
       const match = [row.item.question, row.item.answer]
-        .map((v) => norm(name).length >= 4 && mentions(v, name))
+        .map(
+          (v) =>
+            norm(name).length >= 4 &&
+            !profile?.skills.some((s) => norm(s) === norm(name)) &&
+            mentions(v, name),
+        )
         .findIndex(Boolean);
       return match < 0 ? [] : [{ row, source: match === 0 ? "question" : "answer" }];
     });
@@ -203,8 +217,10 @@ export function historyMatch(session: UserReportItem, filter: string, round: str
     [
       session.created_at.slice(0, 10),
       localDate(session.created_at, true),
-      r.summary,
-      ...entries.flatMap((it) => [it.question, it.answer, ...Object.keys(it.scores).map(label)]),
+      round ? "" : r.summary,
+      ...entries
+        .filter((it) => !round || it.round === round)
+        .flatMap((it) => [it.round, it.question, it.answer, ...Object.keys(it.scores).map(label)]),
     ]
       .join(" ")
       .toLowerCase()

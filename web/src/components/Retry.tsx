@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { wordEdits } from "@/lib/edits";
+import { useMemo, useState } from "react";
 import { ArrowRight, RotateCcw, Target } from "lucide-react";
 import type { Evidence, TranscriptItem } from "@/lib/types";
 import { useLearning, type Revision } from "@/lib/learning";
@@ -33,55 +34,71 @@ export function EvidenceNotes({ evidence, answer }: { evidence?: Evidence; answe
     </div>
   );
 }
-// Consume matching occurrences, keeping punctuation and whitespace in place.
-// The marks describe literal wording only, never the quality of an edit.
-function Changed({ text, other, removed = false }: { text: string; other: string; removed?: boolean }) {
-  const normalize = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const counts = new Map<string, number>();
-  for (const word of other.split(/\s+/)) {
-    const key = normalize(word);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return (
-    <>
-      {text.split(/(\s+)/).map((word, i) => {
-        const key = normalize(word);
-        if (!key) return word;
-        const n = counts.get(key) ?? 0;
-        if (n) {
-          counts.set(key, n - 1);
-          return word;
-        }
-        return removed ? <del key={i}>{word}</del> : <ins key={i}>{word}</ins>;
-      })}
-    </>
-  );
+function Changed({
+  text,
+  changes,
+  removed = false,
+}: {
+  text: string;
+  changes?: Set<number>;
+  removed?: boolean;
+}) {
+  if (!changes?.size) return text;
+  let index = 0;
+  return text.split(/(\s+)/).map((word, i) => {
+    if (!word.trim() || !changes.has(index++)) return word;
+    return removed ? <del key={i}>{word}</del> : <ins key={i}>{word}</ins>;
+  });
 }
 export function Comparison({ revision: r }: { revision: Revision }) {
   const { original: it, result, answer } = r;
+  const edits = useMemo(() => wordEdits(it.answer, answer), [it.answer, answer]);
+  const [marked, setMarked] = useState(true);
   const g = goal(it, r.focusKey);
   const value = g ? result.new_scores?.[g.key] : null;
   const hit = g && value != null && value >= g.target;
   const movement = g && value != null ? value - g.score : null;
   return (
-    <div className="revision-result ri-enter space-y-4 text-sm" role="status">
+    <div className="revision-result ri-enter space-y-4 text-sm">
+      <span role="status" className="sr-only">
+        Comparison ready. Revision scored {result.new_score} out of 10.
+      </span>
       <div className="compare-heading">
         <p className="ri-eyebrow">Original question</p>
         <h4>{it.question}</h4>
       </div>
+      <div className="diff-tools">
+        <span>
+          {edits
+            ? edits.removed.size + " removed · " + edits.added.size + " added"
+            : "Long answers · plain text"}
+        </span>
+        {edits && (
+          <button
+            type="button"
+            aria-pressed={marked}
+            className="inline-action"
+            onClick={() => setMarked(!marked)}
+          >
+            {marked ? "Read without marks" : "Show word changes"}
+          </button>
+        )}
+      </div>
       <div className="answer-pair">
         <div>
           <p className="ri-eyebrow mb-2">First attempt · {it.final_score.toFixed(1)}/10</p>
-          <Changed text={it.answer} other={answer} removed />
+          <Changed text={it.answer} changes={marked ? edits?.removed : undefined} removed />
         </div>
         <div>
           <p className="ri-eyebrow mb-2">Revision · {result.new_score?.toFixed(1)}/10</p>
-          <Changed text={answer} other={it.answer} />
+          <Changed text={answer} changes={marked ? edits?.added : undefined} />
         </div>
       </div>
       <p className="hint">
-        Strikethrough marks removed words. Underlining marks additions. AI scores can vary. Check the evidence
-        and rubric before judging progress. Your original scores stay unchanged.
+        {edits &&
+          marked &&
+          "Strikethrough shows removals. Underlining shows additions. Moved words count as both. "}
+        Same question and rubric. AI scores can vary. Your original scores stay unchanged.
       </p>
       {g && movement != null && (
         <p className="goal-change" data-change={Math.sign(movement)}>
@@ -199,7 +216,8 @@ export default function Retry({
               "Maintain 10 on a different example."
             ) : (
               <>
-                You scored {g.score}/10 on {label(g.key).toLowerCase()}. Aim for {g.target}/10 on this question.
+                You scored {g.score}/10 on {label(g.key).toLowerCase()}. Aim for {g.target}/10 on this
+                question.
               </>
             )}
           </p>

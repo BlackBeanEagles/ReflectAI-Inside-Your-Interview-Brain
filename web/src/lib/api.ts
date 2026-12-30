@@ -122,6 +122,7 @@ export function startSession(
 }
 
 export interface AddInteractionPayload {
+  expected_count?: number;
   session_id: string;
   question: string;
   answer: string;

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import * as api from "@/lib/api";
-import { historyMatch } from "@/lib/growth";
+import { uniqueReports, historyMatch } from "@/lib/growth";
 import { useLearning } from "@/lib/learning";
 import { useAuth } from "@/lib/auth-context";
 import { friendlyError, usePageTitle } from "@/lib/hooks";
@@ -30,7 +30,7 @@ export default function HistoryPage() {
     setError(null);
     try {
       const result = await api.getAuthHistory(token);
-      setHistory(result.reports);
+      setHistory(uniqueReports(result.reports));
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -77,6 +77,7 @@ export default function HistoryPage() {
       </label>
       <span role="status">
         {combined.filter(shown).length} of {combined.length} interviews
+        {!combined.some(shown) && " · Try a different keyword or round."}
       </span>
       {(query || round) && (
         <button

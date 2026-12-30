@@ -27,6 +27,11 @@ export default function AtsScorePage() {
   // instead would mark edits made after scoring against results that were
   // never computed for them.
   const [scoredText, setScoredText] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ posting: string; document: File | string | null }>();
+  const stale =
+    result &&
+    (checked?.posting !== jobDescription.trim() ||
+      checked?.document !== (method === "paste" ? text.trim() : file));
   const resultRef = useResultFocus<HTMLDivElement>(result !== null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +63,7 @@ export default function AtsScorePage() {
         },
         signal,
       );
+      setChecked({ posting: jobDescription.trim(), document: method === "paste" ? text.trim() : file });
       setResult(res);
       workspace.setMatch(res);
       setScoredText(method === "paste" ? text.trim() : null);
@@ -166,6 +172,26 @@ export default function AtsScorePage() {
                 )}
               </div>
             </div>
+            {stale ? (
+              <div className="match-action" role="status">
+                <p>Your materials changed. These results describe the previous version.</p>
+                <PrimaryButton disabled={loading} onClick={handleCheck}>
+                  Check again
+                </PrimaryButton>
+              </div>
+            ) : (
+              result.has_job_description && (
+                <div className="match-action">
+                  <div>
+                    <p className="ri-eyebrow">Interview preparation</p>
+                    <p>Use this résumé and posting to practise explaining your experience.</p>
+                  </div>
+                  <Link className="action" href="/practice?from=match">
+                    Practise for this job →
+                  </Link>
+                </div>
+              )
+            )}
             {!result.has_job_description && (
               <div className="mb-5">
                 <Alert kind="info">
@@ -291,42 +317,44 @@ export default function AtsScorePage() {
                 </ul>
               </div>
             )}
-            <div className="mt-6 space-y-3 border-t border-ri-border pt-5">
-              <h3 className="ri-title">From résumé to interview</h3>
-              {result.matched_keywords.slice(0, 3).map((k) => (
-                <details className="requirement" key={k.keyword}>
-                  <summary>{k.label || k.keyword} · prepare two answers</summary>
-                  <p>
-                    <b>Technical</b> · Where would you use {k.label || k.keyword}, and which alternative would
-                    you rule out?
-                  </p>
-                  <p>
-                    <b>Behavioural</b> · Describe a time you explained a decision involving{" "}
-                    {k.label || k.keyword} to a teammate. What did you do?
-                  </p>
+            {!stale && (
+              <div className="mt-6 space-y-3 border-t border-ri-border pt-5">
+                <h3 className="ri-title">From résumé to interview</h3>
+                {result.matched_keywords.slice(0, 3).map((k) => (
+                  <details className="requirement" key={k.keyword}>
+                    <summary>{k.label || k.keyword} · prepare two answers</summary>
+                    <p>
+                      <b>Technical</b> · Where would you use {k.label || k.keyword}, and which alternative
+                      would you rule out?
+                    </p>
+                    <p>
+                      <b>Behavioural</b> · Describe a time you explained a decision involving{" "}
+                      {k.label || k.keyword} to a teammate. What did you do?
+                    </p>
+                    <p className="hint">
+                      Practice prompts based on a matched term. Use a project you can verify.
+                    </p>
+                    <Link href="/practice?focus=depth" className="inline-action">
+                      Practise technical reasoning →
+                    </Link>
+                  </details>
+                ))}
+                {result.missing_keywords.length > 0 && (
                   <p className="hint">
-                    Practice prompts based on a matched term. Use a project you can verify.
+                    Check your experience with{" "}
+                    {result.missing_keywords
+                      .slice(0, 3)
+                      .map((k) => k.label || k.keyword)
+                      .join(", ")}
+                    . A missing term may reflect different wording. If it is new to you, practise explaining a
+                    related skill and how you would close the gap. Only add skills you can support.
                   </p>
-                  <Link href="/practice?focus=depth" className="inline-action">
-                    Practise technical reasoning →
-                  </Link>
-                </details>
-              ))}
-              {result.missing_keywords.length > 0 && (
-                <p className="hint">
-                  Check your experience with{" "}
-                  {result.missing_keywords
-                    .slice(0, 3)
-                    .map((k) => k.label || k.keyword)
-                    .join(", ")}
-                  . A missing term may reflect different wording. If it is new to you, practise explaining a
-                  related skill and how you would close the gap. Only add skills you can support.
-                </p>
-              )}
-              <Link href="/predict" className="inline-action">
-                Prepare questions for this role →
-              </Link>
-            </div>
+                )}
+                <Link href="/predict" className="inline-action">
+                  Prepare questions for this role →
+                </Link>
+              </div>
+            )}
           </Card>
         )}
       </div>

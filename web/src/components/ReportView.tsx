@@ -1,5 +1,7 @@
 "use client";
 
+import { useLearning } from "@/lib/learning";
+import { useRef } from "react";
 import { focusItem, goal, label } from "@/lib/rubric";
 import type { ReportResponse } from "@/lib/types";
 import { mission } from "@/lib/growth";
@@ -46,6 +48,8 @@ export default function ReportView({
   sessionId?: string;
   language?: string;
 }) {
+  const ws = useLearning();
+  const studio = useRef<HTMLElement>(null);
   const items = report.transcript ?? [];
   const focus = focusItem(items);
   const target = focus && goal(focus);
@@ -58,6 +62,40 @@ export default function ReportView({
 
   return (
     <div className="session-report space-y-6">
+      {focus && target && (
+        <section className="review-route" aria-label="Suggested next action">
+          <div>
+            <p className="ri-eyebrow">Review first · Question {items.indexOf(focus) + 1}</p>
+            <h3 className="editorial">
+              {label(target.key)} · {target.score.toFixed(1)}/10
+            </h3>
+            <p>{target.tip}</p>
+          </div>
+          <div>
+            <button
+              className="action"
+              onClick={() => {
+                const first = studio.current?.querySelectorAll("details.replay-step")[items.indexOf(focus)];
+                const destination = first ?? studio.current;
+                if (first) first.setAttribute("open", "");
+                destination?.scrollIntoView({ block: "start" });
+                (first?.querySelector("summary") ?? studio.current)?.focus({ preventScroll: true });
+              }}
+            >
+              Review answer
+            </button>
+            {sessionId && ws?.reports.some((r) => r.session_id === sessionId) && (
+              <Link
+                className="inline-action"
+                href="/overview#explore"
+                onClick={() => ws.setTrace(sessionId + "-" + items.indexOf(focus))}
+              >
+                Trace in map →
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
       {report.summary && (
         <section>
           <p className="ri-eyebrow mb-2">Interviewer&apos;s note</p>
@@ -100,7 +138,7 @@ export default function ReportView({
         </section>
       )}
       {items.length > 0 && (
-        <section id="studio" className="space-y-4">
+        <section ref={studio} tabIndex={-1} id="studio" className="space-y-4">
           <h2 className="editorial flex items-center gap-3 text-2xl">
             <Layers className="text-ri-accent" />
             Replay studio

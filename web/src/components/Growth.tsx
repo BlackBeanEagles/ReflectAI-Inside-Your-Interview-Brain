@@ -152,7 +152,12 @@ const views = [
 ];
 export function Growth() {
   const w = useLearning()!;
-  const [view, show] = useState("Progress");
+  const [tab, setTab] = useState("Progress");
+  const view = w.trace ? "Intelligence map" : tab;
+  function show(title: string) {
+    w.setTrace("");
+    setTab(title);
+  }
   const [skill, pick] = useState("");
   const { reports, latest, revision, next, focus, profiles } = w;
   const rows = originals(reports);
@@ -198,7 +203,11 @@ export function Growth() {
                   {prior != null ? " · " + signed(avg - prior) + " vs previous" : ""}
                 </p>
                 <Trend reports={reports} />
-                <a href="#latest" className="inline-action">
+                <a
+                  href="#latest"
+                  className="inline-action"
+                  onClick={() => document.querySelector("#latest details")?.setAttribute("open", "")}
+                >
                   View report <ArrowRight size={15} />
                 </a>
               </>
@@ -281,16 +290,21 @@ export function Growth() {
           </div>
         </section>
       )}
-      <section className="growth-lab">
+      <section className="growth-lab" id="explore" aria-label="Practice analysis">
         <div className="growth-nav" role="group" aria-label="Explore your practice">
           {views.map(({ title, icon: Icon }) => (
-            <button key={title} onClick={() => show(title)} aria-pressed={view === title}>
+            <button
+              key={title}
+              aria-controls="analysis-view"
+              onClick={() => show(title)}
+              aria-pressed={view === title}
+            >
               <Icon size={17} />
               {title}
             </button>
           ))}
         </div>
-        <div className="paper-panel growth-body" key={view}>
+        <div id="analysis-view" className="paper-panel growth-body" key={view}>
           {view === "Progress" ? (
             <>
               {empty ? (
@@ -384,7 +398,13 @@ export function Growth() {
           ) : view === "Answer DNA" ? (
             <AnswerDNA rows={rows} />
           ) : (
-            <IntelligenceMap rows={rows} profiles={profiles} onSkill={explore} />
+            <IntelligenceMap
+              key={w.trace}
+              initial={w.trace}
+              rows={rows}
+              profiles={profiles}
+              onSkill={explore}
+            />
           )}
         </div>
       </section>

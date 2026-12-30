@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import { useAuth } from "./auth-context";
+import { uniqueReports } from "./growth";
 import { getAuthHistory } from "./api";
 import type { ReplayResult, TranscriptItem, UserReportItem, ATSScoreResponse, CleanedResume } from "./types";
 import { readJson, writeJson, remove } from "./safe-storage";
@@ -71,10 +72,8 @@ function useWorkspace() {
       active = false;
     };
   }, [token]);
-  const reports = [
-    ...recent,
-    ...saved.filter((r) => !recent.some((v) => v.session_id === r.session_id)),
-  ].filter((r) => r.report.total_questions > 0);
+  const reports = uniqueReports([...recent, ...saved]);
+  const [trace, setTrace] = useState("");
   const latest = reports[0];
   const focus = focusItem(latest?.report.transcript ?? []);
   const [lastRevision, setLastRevision] = useState<Revision | null>(null);
@@ -101,6 +100,8 @@ function useWorkspace() {
     } else setMemoryError(true);
   }
   return {
+    trace,
+    setTrace,
     remember,
     forget,
     memory,
@@ -127,6 +128,7 @@ function useWorkspace() {
     unavailable,
     profiles,
     addReport: (r: UserReportItem, sessionProfile?: CleanedResume | null) => {
+      setTrace("");
       if (sessionProfile)
         setProfiles((prev) =>
           Object.fromEntries([

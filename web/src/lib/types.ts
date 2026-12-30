@@ -236,6 +236,7 @@ export interface PredictQuestionsResponse {
 }
 
 export interface HealthResponse {
+  indexed_saves?: boolean;
   api: string;
   provider: string;
   model: string;
