@@ -66,16 +66,26 @@ def _now() -> float:
     return datetime.now(timezone.utc).timestamp()
 
 
+def _drop_locked(sid: str) -> None:
+    for store in (_sessions, _last_touched, _store_consent, _session_user, _session_language):
+        store.pop(sid, None)
+
+
+def purge_user_sessions(user_id: int) -> None:
+    """Forget in-process copies after account deletion commits."""
+    with _lock:
+        for sid, owner in list(_session_user.items()):
+            if owner == user_id:
+                _drop_locked(sid)
+
+
+
 def _evict_expired_locked() -> None:
     """Drop sessions idle longer than SESSION_TTL_MINUTES. Caller holds _lock."""
     cutoff = _now() - (SESSION_TTL_MINUTES * 60)
     expired = [sid for sid, ts in _last_touched.items() if ts < cutoff]
     for sid in expired:
-        _sessions.pop(sid, None)
-        _last_touched.pop(sid, None)
-        _store_consent.pop(sid, None)
-        _session_user.pop(sid, None)
-        _session_language.pop(sid, None)
+        _drop_locked(sid)
     if expired:
         logger.info("session_manager: Evicted %d expired session(s).", len(expired))
 
@@ -86,15 +96,8 @@ def _evict_oldest_if_over_capacity_locked() -> None:
         oldest_sid = min(_last_touched, key=_last_touched.get, default=None)
         if oldest_sid is None:
             break
-        _sessions.pop(oldest_sid, None)
-        _last_touched.pop(oldest_sid, None)
-        _store_consent.pop(oldest_sid, None)
-        _session_user.pop(oldest_sid, None)
-        _session_language.pop(oldest_sid, None)
-        logger.warning(
-            "session_manager: MAX_SESSIONS (%d) exceeded — evicted oldest session %s.",
-            MAX_SESSIONS, oldest_sid,
-        )
+        _drop_locked(oldest_sid)
+        logger.warning("session_manager: Evicted oldest session at capacity.")
 
 
 def _touch_locked(session_id: str) -> None:
@@ -137,10 +140,7 @@ def create_session(
         _session_language[session_id] = language
         _touch_locked(session_id)
         _evict_oldest_if_over_capacity_locked()
-    logger.info(
-        "session_manager: Created session %s (store_consent=%s, user_id=%s, language=%s)",
-        session_id, store_consent, user_id, language,
-    )
+    logger.info("session_manager: Created session")
     return session_id
 
 
@@ -160,23 +160,25 @@ def get_session_language(session_id: str) -> Optional[str]:
 def get_session_user_id(session_id: str) -> Optional[int]:
     """The logged-in user this session belongs to, or None for anonymous sessions."""
     with _lock:
+        _evict_expired_locked()
         return _session_user.get(session_id)
 
 
 def reset_session(session_id: str) -> None:
     """
     Clear all interactions for the given session (keeps the session_id alive).
-    Creates the session if it does not exist.
+    Ignore expired sessions.
     """
     with _lock:
-        _sessions[session_id] = []
-        _touch_locked(session_id)
-    logger.info("session_manager: Reset session %s", session_id)
+        if session_id in _sessions:
+            _sessions[session_id] = []
+            _touch_locked(session_id)
 
 
 def session_exists(session_id: str) -> bool:
     """Return True if the session_id is known to this store."""
     with _lock:
+        _evict_expired_locked()
         return session_id in _sessions
 
 
@@ -194,11 +196,12 @@ def add_interaction(
     voice_analysis: Optional[Dict] = None,
     evidence: Optional[Dict] = None,
     practice_signal: Optional[Dict] = None,
+    expected_count: Optional[int] = None,
 ) -> Dict:
     """
     Store one evaluated interaction into the session.
 
-    Automatically creates the session if session_id is unknown (fault-tolerant).
+    Require a live session. Retrying an identical indexed write is a no-op.
 
     Args:
         session_id:  Session identifier returned by create_session().
@@ -239,24 +242,20 @@ def add_interaction(
         interaction["voice_analysis"] = voice_analysis
 
     with _lock:
-        if session_id not in _sessions:
-            logger.warning(
-                "session_manager: Unknown session %s — creating automatically.", session_id
-            )
-            _sessions[session_id] = []
-        _sessions[session_id].append(interaction)
+        _evict_expired_locked()
+        rows = _sessions.get(session_id)
+        if rows is None:
+            raise KeyError("Session expired")
+        # An indexed retry after a lost response must not append or persist twice.
+        # Keep the comparison under the same lock as the append.
+        if expected_count is not None and expected_count != len(rows):
+            if expected_count == len(rows) - 1:
+                prior = rows[-1]
+                if {**interaction, "timestamp": prior["timestamp"]} == prior:
+                    return {**prior, "_duplicate": True}
+            raise ValueError("Session changed")
+        rows.append(interaction)
         _touch_locked(session_id)
-        total = len(_sessions[session_id])
-
-    logger.info(
-        "session_manager: Added interaction to session %s "
-        "(total=%d, round=%s, score=%.1f)",
-        session_id,
-        total,
-        round_type,
-        final_score,
-    )
-
     return interaction
 
 

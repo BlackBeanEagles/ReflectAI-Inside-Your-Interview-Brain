@@ -98,8 +98,8 @@ def _consistency_text(history: List[Dict]) -> str:
 
     if variance >= 3.5:
         return (
-            "Performance appears inconsistent — scores vary widely between answers, "
-            "suggesting uneven preparation or nerves."
+            "Scores vary widely across answers. Compare the highest and lowest "
+            "scored responses against their respective criteria."
         )
     if last_avg - first_avg >= 1.4:
         return "Performance trend: clearly improving as the interview progressed."
@@ -446,7 +446,7 @@ def _build_summary_prompt(data: Dict, language: Optional[str] = None) -> str:
 
     return f"""You are a senior interview panel evaluator.
 
-Based on the following session data, write a concise professional assessment (3–5 sentences). Describe only evaluated answers. Do not infer personality, predict hiring or label a single observation as recurring. Ignore rounds with no score.
+Based on the following session data, write a concise professional assessment (3–5 sentences). Describe only evaluated answers. Do not infer personality, nerves, mental state or preparation, predict hiring or label a single observation as recurring. Ignore rounds with no score.
 
 Session Data:
 - Total Questions: {n}

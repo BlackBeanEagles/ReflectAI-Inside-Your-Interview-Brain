@@ -16,7 +16,6 @@ Delegates to:
     services/replay_learning.py
 """
 
-import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -43,7 +42,6 @@ from services.pdf_report import generate_report_pdf
 from services.report_generator import generate_report
 from services.replay_learning import compare_answer_versions
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/session", tags=["Session"])
 
 
@@ -72,7 +70,6 @@ def start_session(
     session_id = session_manager.create_session(
         store_consent=request.store_consent, user_id=user_id, language=language,
     )
-    logger.info("session: Created session %s", session_id)
     return SessionStartResponse(session_id=session_id)
 
 
@@ -87,34 +84,35 @@ def add_interaction(request: AddInteractionRequest, current=Depends(get_optional
     /evaluate-answer response.
     """
     _check_session_access(request.session_id, current)
-    interaction = session_manager.add_interaction(
-        session_id  = request.session_id,
-        question    = request.question,
-        answer      = request.answer,
-        round_type  = request.round_type,
-        scores      = request.scores,
-        final_score = request.final_score,
-        feedback    = {
-            "strength":    request.feedback.strength,
-            "weakness":    request.feedback.weakness,
-            "improvement": request.feedback.improvement,
-        },
-        response_time_seconds=request.response_time_seconds,
-        voice_analysis=request.voice_analysis,
-        evidence=request.evidence,
-        practice_signal=request.practice_signal.model_dump() if request.practice_signal else None,
-    )
-    if session_manager.has_store_consent(request.session_id):
+    try:
+        interaction = session_manager.add_interaction(
+            session_id=request.session_id,
+            expected_count=request.expected_count,
+            question    = request.question,
+            answer      = request.answer,
+            round_type  = request.round_type,
+            scores      = request.scores,
+            final_score = request.final_score,
+            feedback    = {
+                "strength":    request.feedback.strength,
+                "weakness":    request.feedback.weakness,
+                "improvement": request.feedback.improvement,
+            },
+            response_time_seconds=request.response_time_seconds,
+            voice_analysis=request.voice_analysis,
+            evidence=request.evidence,
+            practice_signal=request.practice_signal.model_dump() if request.practice_signal else None,
+        )
+    except KeyError as exc:
+        raise HTTPException(404, "Session expired. Start a new interview.") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "This interview changed in another tab. Review the saved answers.") from exc
+    duplicate = interaction.pop("_duplicate", False)
+    if not duplicate and session_manager.has_store_consent(request.session_id):
         db.save_interaction(request.session_id, interaction,
                              user_id=session_manager.get_session_user_id(request.session_id))
 
     count = session_manager.get_session_count(request.session_id)
-    logger.info(
-        "session: Stored interaction in %s (total=%d, score=%.1f)",
-        request.session_id,
-        count,
-        request.final_score,
-    )
 
     return {
         "success": True,
@@ -157,10 +155,6 @@ def answer_feedback(request: AnswerFeedbackRequest, current=Depends(get_optional
         )
         stored = True
 
-    logger.info(
-        "session: answer-feedback %s for %s (score=%s, stored=%s)",
-        request.verdict, request.session_id, request.final_score, stored,
-    )
     return AnswerFeedbackResponse(success=True, stored=stored, message="Thanks — noted.")
 
 
@@ -174,11 +168,6 @@ def get_session(session_id: str, current=Depends(get_optional_user)):
     Raises 404 if the session_id is not found, 403 if it belongs to a
     different logged-in user.
     """
-    if not session_manager.session_exists(session_id):
-        raise HTTPException(
-            status_code=404,
-            detail=f"Session '{session_id}' not found.",
-        )
     _check_session_access(session_id, current)
 
     history = session_manager.get_session(session_id)
@@ -203,7 +192,6 @@ def reset_session(session_id: str, current=Depends(get_optional_user)):
     """
     _check_session_access(session_id, current)
     session_manager.reset_session(session_id)
-    logger.info("session: Reset session %s", session_id)
     return {"success": True, "session_id": session_id, "message": "Session cleared."}
 
 
@@ -254,14 +242,9 @@ def generate_final_report(session_id: str, current=Depends(get_optional_user)):
     Returns a safe fallback if the session is empty. 403 if the session
     belongs to a different logged-in user.
     """
-    _check_session_access(session_id, current)
+    _check_session_access(session_id, current, allow_missing=True)
     history = session_manager.get_session(session_id)
 
-    logger.info(
-        "session: Generating report for %s (%d interactions)",
-        session_id,
-        len(history),
-    )
 
     report = generate_report(history, language=session_manager.get_session_language(session_id))
 
@@ -277,7 +260,7 @@ def generate_final_report(session_id: str, current=Depends(get_optional_user)):
         past_reports = [r for r in db.get_user_reports(user_id) if r.get("session_id") != session_id]
         report["comparison"] = compare_to_past_reports(report, past_reports)
 
-    if session_manager.has_store_consent(session_id):
+    if history and session_manager.has_store_consent(session_id):
         db.save_report(session_id, report, user_id=user_id)
 
     return ReportResponse(
@@ -317,7 +300,7 @@ def download_report_pdf(session_id: str, current=Depends(get_optional_user)):
     JSON endpoint first, so this works as a standalone "just give me the PDF"
     call too. 403 if the session belongs to a different logged-in user.
     """
-    _check_session_access(session_id, current)
+    _check_session_access(session_id, current, allow_missing=True)
     history = session_manager.get_session(session_id)
     report = generate_report(history, language=session_manager.get_session_language(session_id))
 

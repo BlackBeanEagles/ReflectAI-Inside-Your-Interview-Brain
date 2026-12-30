@@ -240,7 +240,7 @@ def save_resume(session_id: str, raw_text: Optional[str], cleaned: Dict, user_id
                 ),
             )
     except Exception:
-        logger.exception("db: save_resume failed for session %s", session_id)
+        logger.error("db: save_resume failed")
 
 
 def save_interaction(session_id: str, interaction: Dict, user_id: Optional[int] = None) -> None:
@@ -271,7 +271,7 @@ def save_interaction(session_id: str, interaction: Dict, user_id: Optional[int] 
                 ),
             )
     except Exception:
-        logger.exception("db: save_interaction failed for session %s", session_id)
+        logger.error("db: save_interaction failed")
 
 
 def save_answer_feedback(
@@ -298,7 +298,7 @@ def save_answer_feedback(
                 (session_id, user_id, question, round_type, final_score, verdict, note),
             )
     except Exception:
-        logger.exception("db: save_answer_feedback failed for session %s", session_id)
+        logger.error("db: save_answer_feedback failed")
 
 
 def save_report(session_id: str, report: Dict, user_id: Optional[int] = None) -> None:
@@ -313,7 +313,7 @@ def save_report(session_id: str, report: Dict, user_id: Optional[int] = None) ->
                 (session_id, user_id, json.dumps(report)),
             )
     except Exception:
-        logger.exception("db: save_report failed for session %s", session_id)
+        logger.error("db: save_report failed")
 
 
 # ── Users ────────────────────────────────────────────────────────────────────
@@ -383,8 +383,11 @@ def get_user_reports(user_id: int, limit: int = 20) -> List[Dict]:
     try:
         with pool.connection() as conn:
             rows = conn.execute(
-                "SELECT session_id, report, created_at FROM reports "
-                "WHERE user_id = %s ORDER BY created_at DESC LIMIT %s",
+                "SELECT session_id, report, created_at FROM ("
+                " SELECT DISTINCT ON (session_id) session_id, report, created_at FROM reports "
+                " WHERE user_id = %s AND (report->>'total_questions')::int > 0 "
+                " ORDER BY session_id, created_at DESC"
+                ") latest ORDER BY created_at DESC LIMIT %s",
                 (user_id, limit),
             ).fetchall()
             return [

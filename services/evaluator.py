@@ -342,7 +342,7 @@ def evaluate_answer(
     raw_response = call_llm(prompt, purpose="evaluation")
 
     if raw_response.startswith(LLM_ERROR_PREFIXES):
-        logger.error("Evaluator: LLM error — %s", raw_response)
+        logger.error("Evaluator: LLM request failed")
         return _llm_error_result(answer_type, raw_response)
 
     # ── Parse response ────────────────────────────────────────────────────

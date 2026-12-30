@@ -38,4 +38,4 @@ EXPOSE 8000
 # the platform's proxy is the only thing that can reach it, so the header
 # cannot be spoofed by a client. On a host where the app is directly
 # reachable this must be the proxy's real address instead.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "uvicorn app.main:app --no-access-log --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

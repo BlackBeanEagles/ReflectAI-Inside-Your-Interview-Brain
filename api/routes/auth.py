@@ -44,7 +44,7 @@ from models.schemas import (
     UserReportItem,
     UserResponse,
 )
-from services import auth, db, email
+from services import auth, db, email, session_manager
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -179,6 +179,7 @@ def delete_account(request: DeleteAccountRequest, current=Depends(get_current_us
             detail="Could not delete the account. Nothing was removed — please try again.",
         )
 
+    session_manager.purge_user_sessions(current["user_id"])
     logger.info("auth: account deleted for %s", auth.mask_email(user["email"]))
     return DeleteAccountResponse(
         message="Your account and all stored data have been permanently deleted.",

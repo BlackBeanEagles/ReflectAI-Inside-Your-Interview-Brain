@@ -165,7 +165,7 @@ def generate_stress_question(
     raw_response = call_llm(prompt, purpose="question")
 
     if raw_response.startswith(LLM_ERROR_PREFIXES):
-        logger.error("Stress Agent LLM error: %s", raw_response)
+        logger.error("Question generation failed")
         return {
             "question": raw_response,
             "round": "stress",

@@ -55,6 +55,17 @@ MAX_PASTE_CHARS = int(os.getenv("MAX_PASTE_CHARS", "20000"))
 MAX_JD_CHARS = int(os.getenv("MAX_JD_CHARS", "10000"))
 
 
+def _read_pdf(file: UploadFile) -> bytes:
+    """Bound the read before parsing. Neither extension nor MIME type is evidence."""
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"File too large. Max upload size is {MAX_UPLOAD_MB:.0f}MB.")
+    if not data.lstrip().startswith(b"%PDF-"):
+        raise HTTPException(422, "This file does not look like a PDF. Export a PDF or paste the text.")
+    return data
+
+
+
 @router.post("/parse-resume", response_model=ResumeParseResponse)
 def parse_resume_endpoint(
     text: Optional[str] = Form(None),
@@ -82,21 +93,7 @@ def parse_resume_endpoint(
     pdf_bytes: Optional[bytes] = None
 
     if file is not None:
-        # Plain `def` (not async def): pypdf parsing below is blocking CPU
-        # work, and FastAPI runs sync path functions in a threadpool, so it
-        # never stalls the event loop for other concurrent requests. `.file`
-        # is the underlying SpooledTemporaryFile — sync .read() is fine here.
-        pdf_bytes = file.file.read()
-        if len(pdf_bytes) > MAX_UPLOAD_BYTES:
-            logger.warning(
-                "parse-resume: rejected oversized upload — name='%s', size=%d bytes",
-                file.filename, len(pdf_bytes),
-            )
-            raise HTTPException(
-                status_code=413,
-                detail=f"File too large. Max upload size is {MAX_UPLOAD_MB:.0f}MB.",
-            )
-        logger.info("parse-resume: PDF file received — name='%s', size=%d bytes", file.filename, len(pdf_bytes))
+        pdf_bytes = _read_pdf(file)
     elif text:
         if len(text) > MAX_PASTE_CHARS:
             logger.warning("parse-resume: rejected oversized pasted text — length=%d chars", len(text))
@@ -141,7 +138,7 @@ def technical_question_endpoint(request: TechnicalQuestionRequest):
         projects=request.projects,
     )
 
-    logger.info("technical-question response: '%s'", question[:100] if len(question) > 100 else question)
+    logger.info("technical-question: generated question")
     return TechnicalQuestionResponse(question=question)
 
 
@@ -298,17 +295,10 @@ def ats_score_endpoint(
     is_from_pdf = False
 
     if file is not None:
-        # Sync read — see the comment in parse_resume_endpoint for why this
-        # route is a plain `def` (blocking pypdf/LLM work runs off the loop).
-        pdf_bytes = file.file.read()
-        if len(pdf_bytes) > MAX_UPLOAD_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=f"File too large. Max upload size is {MAX_UPLOAD_MB:.0f}MB.",
-            )
+        pdf_bytes = _read_pdf(file)
         resume_text = extract_text_from_pdf_bytes(pdf_bytes)
         is_from_pdf = True
-        logger.info("ats-score: PDF file received — name='%s', extracted %d chars", file.filename, len(resume_text))
+        logger.info("ats-score: PDF extracted %d chars", len(resume_text))
     elif text:
         if len(text) > MAX_PASTE_CHARS:
             raise HTTPException(
@@ -357,16 +347,9 @@ def predict_questions_endpoint(
     """
     resume_text = ""
     if file is not None:
-        # Sync read — see the comment in parse_resume_endpoint for why this
-        # route is a plain `def` (blocking pypdf/LLM work runs off the loop).
-        pdf_bytes = file.file.read()
-        if len(pdf_bytes) > MAX_UPLOAD_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=f"File too large. Max upload size is {MAX_UPLOAD_MB:.0f}MB.",
-            )
+        pdf_bytes = _read_pdf(file)
         resume_text = extract_text_from_pdf_bytes(pdf_bytes)
-        logger.info("predict-questions: PDF file received — name='%s'", file.filename)
+        logger.info("predict-questions: PDF extracted")
     elif text:
         if len(text) > MAX_PASTE_CHARS:
             raise HTTPException(

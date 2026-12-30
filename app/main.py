@@ -178,6 +178,7 @@ def health():
     ready = llm.is_ready()
     return {
         "api": "ok",
+        "indexed_saves": True,
         "provider": llm.PROVIDER,
         "model": llm.MODEL,
         "ollama": "ok" if (llm.PROVIDER == "ollama" and ready["reachable"]) else (

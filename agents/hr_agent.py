@@ -160,7 +160,7 @@ def generate_hr_question(
         "LLM returned an empty response",
     )
     if raw_response.startswith(LLM_ERROR_PREFIXES):
-        logger.error("LLM error returned to agent: %s", raw_response)
+        logger.error("Question generation failed")
         return raw_response
 
     result = _clean_output(raw_response)

@@ -17,7 +17,7 @@ Schemas:
     ReportResponse                             — Week 3 Day 6 final report output
 """
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -303,8 +303,8 @@ class EvaluateRequest(BaseModel):
     answer_type: "technical" (default), "hr", or "stress" — selects evaluation criteria.
     coaching_hint: Optional short line from Week 5 cognitive model (personalised tone).
     """
-    question: str
-    answer: str
+    question: str = Field(max_length=10000)
+    answer: str = Field(max_length=20000)
     answer_type: str = "technical"
     coaching_hint: Optional[str] = None
     # Optional interview-content language (e.g. "Spanish") for the feedback
@@ -487,17 +487,21 @@ class SessionStartResponse(BaseModel):
     session_id: str
 
 
+RubricScore = Annotated[float, Field(ge=0, le=10, allow_inf_nan=False)]
+
+
 class AddInteractionRequest(BaseModel):
     """
     Input for POST /session/add-interaction.
     Stores one evaluated answer into the session history.
     """
-    session_id:  str
-    question:    str
-    answer:      str
-    round_type:  str   # "hr", "technical", or "stress"
-    scores:      Dict[str, float]
-    final_score: float
+    session_id: str = Field(min_length=1, max_length=128)
+    expected_count: Optional[int] = Field(default=None, ge=0)
+    question: str = Field(min_length=1, max_length=10000, pattern=r"\S")
+    answer: str = Field(min_length=1, max_length=20000, pattern=r"\S")
+    round_type: str
+    scores: Dict[str, RubricScore] = Field(max_length=32)
+    final_score: RubricScore
     feedback:    FeedbackDetail
     evidence:    Dict[str, Dict[str, str]] = Field(default_factory=dict)
     practice_signal: Optional[PracticeSignal] = None
@@ -621,9 +625,9 @@ class ReplayCompareRequest(BaseModel):
 
     question: str
     old_answer: str
-    old_scores: Dict[str, float]
-    old_final_score: float
-    new_answer: str
+    old_scores: Dict[str, RubricScore] = Field(max_length=32)
+    old_final_score: RubricScore
+    new_answer: str = Field(max_length=20000)
     language: Optional[str] = None
     answer_type: str = "technical"
 

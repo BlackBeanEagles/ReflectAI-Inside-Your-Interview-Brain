@@ -228,7 +228,7 @@ def generate_technical_question(
 
     # Surface LLM errors without modification
     if raw_response.startswith(LLM_ERROR_PREFIXES):
-        logger.error("LLM error returned to Technical Agent: %s", raw_response)
+        logger.error("Question generation failed")
         return raw_response
 
     result = _clean_output(raw_response)

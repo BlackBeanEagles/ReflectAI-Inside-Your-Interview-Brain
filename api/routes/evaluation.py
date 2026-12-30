@@ -87,7 +87,7 @@ def transcribe_audio_endpoint(file: UploadFile = File(...)):
     functions in a threadpool, so a slow/stuck transcription no longer
     stalls the event loop for every other concurrent request.
     """
-    audio_bytes = file.file.read()
+    audio_bytes = file.file.read(speech.MAX_AUDIO_BYTES + 1)
     if len(audio_bytes) > speech.MAX_AUDIO_BYTES:
         raise HTTPException(
             status_code=413,
@@ -112,7 +112,7 @@ def transcribe_audio_endpoint(file: UploadFile = File(...)):
             logger.exception("transcribe-audio: voice analysis failed — omitting it.")
 
     logger.info(
-        "transcribe-audio: name='%s', size=%d bytes, error=%s, has_voice_analysis=%s",
-        file.filename, len(audio_bytes), is_error, voice_analysis is not None,
+        "transcribe-audio: size=%d bytes, error=%s, has_voice_analysis=%s",
+        len(audio_bytes), is_error, voice_analysis is not None,
     )
     return TranscribeResponse(text=text, is_error=is_error, voice_analysis=voice_analysis)

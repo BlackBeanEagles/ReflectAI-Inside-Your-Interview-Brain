@@ -997,6 +997,8 @@ def _call_add_interaction(
         "scores":      eval_result["scores"],
         "final_score": eval_result["final_score"],
         "feedback":    eval_result["feedback"],
+        "evidence":    eval_result.get("evidence") or {},
+        "practice_signal": eval_result.get("practice_signal"),
     }
     if response_time_seconds is not None and response_time_seconds >= 0:
         payload["response_time_seconds"] = float(response_time_seconds)
@@ -1008,7 +1010,7 @@ def _call_add_interaction(
 
 
 def _call_generate_report(session_id):
-    r = _http().post(f"{BACKEND_BASE}/session/{session_id}/report", timeout=200)
+    r = _http().post(f"{BACKEND_BASE}/session/{session_id}/report", headers=_auth_headers(), timeout=200)
     r.raise_for_status()
     return r.json()
 

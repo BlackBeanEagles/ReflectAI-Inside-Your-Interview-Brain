@@ -188,7 +188,7 @@ def predict_questions(
     raw = call_llm(prompt, purpose="question_batch")
 
     if raw.startswith(LLM_ERROR_PREFIXES):
-        logger.error("question_predictor: LLM error: %s", raw)
+        logger.error("question_predictor: LLM request failed")
         return {"questions": [], "requested": count, "error": True, "message": raw}
 
     questions = _parse_predictions(raw, count)
