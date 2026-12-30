@@ -37,6 +37,32 @@ def test_save_retry_after_lost_response(client, monkeypatch):
     assert client.post("/session/add-interaction", json={**data, "expected_count":1}).json()["count"] == 2
 
 
+def test_resume_preserves_only_supported_evidence(client):
+    sid = sessions.create_session()
+    data = payload(sid)
+    data["evidence"] = {
+        "depth": {"quote": "repeated work", "reason": "Names the cost."},
+        "missing": {"quote": "made up", "reason": "Unsupported."},
+    }
+    data["practice_signal"] = {"kind": "reasoning", "skill": "depth"}
+    assert client.post("/session/add-interaction", json=data).status_code == 200
+    history = client.get(f"/session/{sid}").json()
+    assert history["count"] == 1
+    item = history["interactions"][0]
+    assert item["evidence"] == {"depth": data["evidence"]["depth"]}
+    assert item["practice_signal"] == data["practice_signal"]
+
+
+def test_count_guard_precedes_report_generation(client, monkeypatch):
+    import api.routes.session as routes
+    monkeypatch.setattr(routes, "generate_report", lambda *a, **kw: pytest.fail("stale report"))
+    sid = sessions.create_session()
+    assert client.post("/session/add-interaction", json=payload(sid)).status_code == 200
+    for count in (0, 2):
+        assert client.post(f"/session/{sid}/report?expected_count={count}").status_code == 409
+    assert client.post(f"/session/{sid}/report?expected_count=-1").status_code == 422
+
+
 def test_expiry_cannot_recreate_an_anonymous_session(client, monkeypatch):
     sid = sessions.create_session(user_id=44)
     monkeypatch.setitem(sessions._last_touched, sid, 0)

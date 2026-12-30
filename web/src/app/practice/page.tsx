@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as api from "@/lib/api";
+import { reconcile, verifyReport, type Checkpoint } from "@/lib/recovery";
 import { useSharedResume } from "@/lib/resume-context";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -168,6 +169,8 @@ function InterviewSessionInner() {
   const [confirmSkip, setConfirmSkip] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [recovering, setRecovering] = useState(false);
+  const [checkpoint, setCheckpoint] = useState<Checkpoint | null>(null);
+  const [recoveryError, setRecoveryError] = useState("");
   const [micPending, setMicPending] = useState(false);
   const mounted = useRef(true);
   const { health } = useHealth();
@@ -422,6 +425,7 @@ function InterviewSessionInner() {
         setActiveFocus(saved.focus ?? "");
         setEvaluated(!!saved.evaluated);
         setRecovering(!!saved.evaluated);
+        let interrupted: api.AddInteractionPayload | undefined;
         try {
           const draft: Draft | null = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
           if (
@@ -442,6 +446,7 @@ function InterviewSessionInner() {
               pending.answer === draft.answer.trim() &&
               draft.evaluation
             ) {
+              interrupted = pending;
               setPendingSave(pending);
               setSaveWarning("The previous save was interrupted.");
               setEvalResult(draft.evaluation);
@@ -457,6 +462,12 @@ function InterviewSessionInner() {
         }
         if (!saved.currentQuestion && !saved.interviewComplete)
           setInterviewError("Question generation was interrupted. Retry to continue.");
+        setCheckpoint({
+          ...saved,
+          storedCount: saved.storedCount ?? 0,
+          scoreHistory: saved.scoreHistory ?? [],
+          pending: interrupted,
+        });
         setSessionId(saved.sessionId);
         setCleaned(saved.cleaned);
         setCount(saved.count);
@@ -489,11 +500,48 @@ function InterviewSessionInner() {
     };
   }, [authLoading, user?.id, setRole, setLevel]);
 
+  useEffect(() => {
+    if (!checkpoint) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api
+      .getSession(checkpoint.sessionId, token, signal)
+      .then((history) => {
+        if (signal.aborted) return;
+        const restored = reconcile(checkpoint, history);
+        if (restored) {
+          setStoredCount(restored.count);
+          setAnswer(restored.answer);
+          setAnswerId(restored.id);
+          setEvalResult(restored.evaluation);
+          setPendingSave(undefined);
+          setSaveWarning("");
+          setRecovering(false);
+        } else if (!checkpoint.pending && checkpoint.scoreHistory.length > history.count) {
+          setMissedSave(true);
+        }
+        setCheckpoint(null);
+      })
+      .catch((error) => {
+        if (signal.aborted) return;
+        if (error instanceof api.ApiError) {
+          if (error.status === 404)
+            return setRecoveryError(
+              "This interview expired or the server restarted. Its answers are no longer available in the live session.",
+            );
+          if ([401, 403].includes(error.status))
+            return setRecoveryError("Sign in with the account that started this interview to continue.");
+        }
+        setRecoveryError(friendlyError(error));
+      });
+    return () => controller.abort();
+  }, [checkpoint, token]);
+
   // Mirror the live interview to storage. Only writes during the interview
   // phase -- the setup screen has nothing worth restoring, and the report
   // is regenerated from the server-side session anyway.
   useEffect(() => {
-    if (phase !== "interview" || !sessionId || !cleaned) return;
+    if (checkpoint || phase !== "interview" || !sessionId || !cleaned) return;
     const snapshot: PersistedSession = {
       limit: MAX_QUESTIONS,
       hrScores,
@@ -524,6 +572,7 @@ function InterviewSessionInner() {
       queueMicrotask(() => setDraftIssue(true));
     }
   }, [
+    checkpoint,
     MAX_QUESTIONS,
     hrScores,
     evaluated,
@@ -550,7 +599,7 @@ function InterviewSessionInner() {
 
   // Drafts are opt-in and stay in this tab, separate from account storage.
   useEffect(() => {
-    if (phase !== "interview" || !sessionId) return;
+    if (checkpoint || phase !== "interview" || !sessionId) return;
     let active = true;
     try {
       if (!keepDraft || interviewComplete) {
@@ -573,7 +622,18 @@ function InterviewSessionInner() {
     return () => {
       active = false;
     };
-  }, [phase, sessionId, count, keepDraft, answer, evaluated, interviewComplete, pendingSave, evalResult]);
+  }, [
+    checkpoint,
+    phase,
+    sessionId,
+    count,
+    keepDraft,
+    answer,
+    evaluated,
+    interviewComplete,
+    pendingSave,
+    evalResult,
+  ]);
 
   function clearSavedSession() {
     try {
@@ -773,7 +833,9 @@ function InterviewSessionInner() {
   async function saveEvaluated(payload: api.AddInteractionPayload) {
     setPendingSave(payload);
     try {
-      await api.addInteraction(payload, token);
+      const receipt = await api.addInteraction(payload, token);
+      if (receipt.count !== storedCount + 1)
+        throw new Error("The number of answers changed. Check the original tab before continuing.");
       setAnswerId(payload.session_id + "-" + payload.expected_count);
       setStoredCount((c) => c + 1);
       setSaveWarning("");
@@ -909,11 +971,8 @@ function InterviewSessionInner() {
     setReportLoading(true);
     setReportError(null);
     try {
-      const result = await api.generateReport(sessionId, token, signal);
-      if (!result.total_questions)
-        throw new Error(
-          "No saved answers were returned. Your session may have expired. Start a new interview to continue.",
-        );
+      const result = await api.generateReport(sessionId, token, signal, storedCount);
+      verifyReport(result, storedCount);
       workspace.addReport(
         { report: result, session_id: sessionId, created_at: new Date().toISOString() },
         cleaned,
@@ -951,6 +1010,8 @@ function InterviewSessionInner() {
   function handleResetInterview() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     silence();
+    setCheckpoint(null);
+    setRecoveryError("");
     setRecovering(false);
     setHrScores(0);
     setSaveWarning("");
@@ -1025,6 +1086,58 @@ function InterviewSessionInner() {
 
   // ── Render: interview phase ─────────────────────────────────────────────
   if (phase === "interview") {
+    if (checkpoint)
+      return (
+        <div className="interview-room mx-auto max-w-2xl space-y-5">
+          <Brand />
+          <Card>
+            <h1 className="editorial mb-4 text-2xl">Resume your interview</h1>
+            {!recoveryError ? (
+              <Thinking label="Checking your saved answers…" />
+            ) : (
+              <div className="space-y-4">
+                <Alert kind="error">{recoveryError}</Alert>
+                {answer && (
+                  <label className="block text-sm">
+                    Copy your draft before starting over
+                    <textarea
+                      className="mt-2 block w-full rounded-ri-control border border-ri-border p-3"
+                      rows={5}
+                      readOnly
+                      value={answer}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  </label>
+                )}
+                {confirmReset ? (
+                  <>
+                    <p>Discard the interview from this browser{answer ? " and clear this draft" : ""}?</p>
+                    <div className="flex flex-wrap gap-3">
+                      <SecondaryButton onClick={() => setConfirmReset(false)}>Go back</SecondaryButton>
+                      <PrimaryButton onClick={handleResetInterview}>Discard and start over</PrimaryButton>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-wrap gap-3">
+                    <PrimaryButton
+                      onClick={() => {
+                        setRecoveryError("");
+                        setCheckpoint({ ...checkpoint });
+                      }}
+                    >
+                      Check again
+                    </PrimaryButton>
+                    <SecondaryButton onClick={() => setConfirmReset(true)}>Start over</SecondaryButton>
+                    <Link href="/history" className="quiet-action">
+                      View history
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
+      );
     const pending = reportLoading
       ? "Writing report"
       : evalLoading
@@ -1212,7 +1325,7 @@ function InterviewSessionInner() {
                   </PrimaryButton>
                   {storedCount > 0 && (
                     <SecondaryButton onClick={handleGenerateReport} disabled={locked}>
-                      {reportLoading ? "Generating…" : `Finish with ${scoreHistory.length} answered`}
+                      {reportLoading ? "Generating…" : `Finish with ${storedCount} answered`}
                     </SecondaryButton>
                   )}
                 </div>
@@ -1233,8 +1346,7 @@ function InterviewSessionInner() {
             ) : recovering ? (
               <Card>
                 <p className="mb-4">
-                  This question has already been evaluated. Continue or end the interview to review saved
-                  answers.
+                  This question was evaluated. Continue to the next question or review any saved answers.
                 </p>
                 <PrimaryButton disabled={locked} onClick={handleNext}>
                   Next question

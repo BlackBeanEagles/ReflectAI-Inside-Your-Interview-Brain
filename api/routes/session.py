@@ -18,7 +18,7 @@ Delegates to:
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from fastapi.responses import Response
 
@@ -228,7 +228,11 @@ def _build_transcript(history: list) -> list:
 
 
 @router.post("/{session_id}/report", response_model=ReportResponse)
-def generate_final_report(session_id: str, current=Depends(get_optional_user)):
+def generate_final_report(
+    session_id: str,
+    current=Depends(get_optional_user),
+    expected_count: Optional[int] = Query(None, ge=0),
+):
     """
     Generate the final interview report from the stored session history.
 
@@ -244,7 +248,9 @@ def generate_final_report(session_id: str, current=Depends(get_optional_user)):
     """
     _check_session_access(session_id, current, allow_missing=True)
     history = session_manager.get_session(session_id)
-
+    # Reject a stale client before generating or persisting a partial report.
+    if expected_count is not None and len(history) != expected_count:
+        raise HTTPException(409, "Saved answers changed. Check your session before generating a report.")
 
     report = generate_report(history, language=session_manager.get_session_language(session_id))
 

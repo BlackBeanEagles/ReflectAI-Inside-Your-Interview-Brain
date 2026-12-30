@@ -136,7 +136,24 @@ export interface AddInteractionPayload {
   voice_analysis?: unknown;
 }
 
-export function addInteraction(payload: AddInteractionPayload, token?: string | null): Promise<unknown> {
+export interface SessionHistory {
+  session_id: string;
+  interactions: TranscriptItem[];
+  count: number;
+}
+
+export function getSession(
+  sessionId: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<SessionHistory> {
+  return request(`/session/${encodeURIComponent(sessionId)}`, { cache: "no-store", signal }, token);
+}
+
+export function addInteraction(
+  payload: AddInteractionPayload,
+  token?: string | null,
+): Promise<{ count: number }> {
   return request("/session/add-interaction", jsonInit(payload), token);
 }
 
@@ -162,8 +179,10 @@ export function generateReport(
   sessionId: string,
   token?: string | null,
   signal?: AbortSignal,
+  expectedCount?: number,
 ): Promise<ReportResponse> {
-  return request<ReportResponse>(`/session/${sessionId}/report`, { method: "POST", signal }, token);
+  const query = expectedCount === undefined ? "" : `?expected_count=${expectedCount}`;
+  return request<ReportResponse>(`/session/${sessionId}/report${query}`, { method: "POST", signal }, token);
 }
 
 export async function downloadReportPdf(sessionId: string, token?: string | null): Promise<Blob> {

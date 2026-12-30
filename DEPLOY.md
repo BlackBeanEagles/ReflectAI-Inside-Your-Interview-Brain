@@ -158,3 +158,9 @@ This update uses the existing web and FastAPI projects. No new public key, envir
 5. After approval, release the API and web client together or update the API first. Confirm the production hostname, API readiness and allowed origin, then run a fresh guest session. A backend process restart ends live sessions. Refresh open clients before starting a new interview. If rollback is needed, restore the previously verified client and API builds. No schema rollback is required.
 
 The Docker command suppresses Uvicorn access logs because some paths contain guest session handles. Keep provider and proxy logs free of request bodies, authorization headers, session handles, answer text and file names. The PDF header check is only an initial format check. Keep platform upload and resource limits in force.
+
+### Recovery verification
+
+Reload the practice page after the first scored answer in a two-question interview. The browser must confirm the live session with an uncached authenticated GET (or the existing guest handle), restore the original evaluation and keep the next answer at position two. A missing session should offer a retry and a confirmed restart, while leaving an opted-in draft available to copy. A draft cannot restore expired server records.
+
+The client checks the answer count returned by each save and validates both the total and the transcript before displaying a report. The updated API also checks the optional expected_count query parameter on report generation and returns 409 before saving if the counts differ. Older servers may ignore this parameter and omit evidence during recovery. Deploy the API first for full coverage. No migration is required.

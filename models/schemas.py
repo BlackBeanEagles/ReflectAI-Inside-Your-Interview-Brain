@@ -533,6 +533,8 @@ class InteractionItem(BaseModel):
     timestamp:   str
     response_time_seconds: Optional[float] = None
     voice_analysis: Optional[Dict[str, Any]] = None
+    evidence: Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    practice_signal: Optional[PracticeSignal] = None
 
 
 class SessionHistoryResponse(BaseModel):
